@@ -47,7 +47,7 @@ if os.name != "nt" and os.environ.get("MB_DATA"):
             return r
         g.__name__ = name; setattr(mod, name, g)
     for nm in ("stat", "lstat", "listdir", "scandir", "mkdir", "makedirs", "rmdir", "removedirs", "utime", "chmod", "access",
-               "open", "truncate", "readlink"):
+               "open", "truncate", "readlink", "chdir"):   # 22 Dec boss-lite: tr_run.py does os.chdir("C:/...")
         _wrap1(os, nm)
     for nm in ("remove", "unlink"):
         f0 = getattr(os, nm)
