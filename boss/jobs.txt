@@ -1,5 +1,5 @@
 # name | env | command   (run from boss/; keepers start Meta workers ONLY when an account has jobs and no live worker on either account)
-keep123|LANE=drive KV_ACC=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26 KV_REPO=dileep123-droid/shorts-render KV_TOK=GITHUB_TOKEN2|python -u keepsplit.py
+keep123|LANE=drive KV_ACC=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26 KV_REPO=dileep123-droid/shorts-render KV_TOK=GITHUB_TOKEN2 KV_MAX=14|python -u keepsplit.py
 keep143|LANE=drive KV_ACC=27,28,29,30,31,32 KV_REPO=dileep143-droid/shorts-render KV_TOK=GITHUB_TOKEN|python -u keepsplit.py
 listen|LANE=drive LC_ACC=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26|O2=$MB_DATA/C/Users/goddu/eduorbex_safety_1217/live/lang/out2; for lg in hi kn ml ta; do python -u listen_check.py $lg $(cd $O2 && ls *_$lg.json | sed "s/_$lg.json//"); done
 apply|LANE=drive LC_ACC=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26|while true; do for lg in hi kn ml ta; do python -u listen_apply.py $lg ALL; done; sleep 600; done
