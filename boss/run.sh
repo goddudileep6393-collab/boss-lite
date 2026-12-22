@@ -23,10 +23,12 @@ say "jobs started: $n"
 save() { tar czf /tmp/state.tgz -C "$MB_DATA" C/Users/goddu/eduorbex_safety_1217/live/lang/listen C/Users/goddu/eduorbex_safety_1217/live/lang/out2 C/Users/goddu/eduorbex_safety_1217/live/lang/out2_bak_listen 2>/dev/null; python "$O/lane_io.py" put state.tgz /tmp/state.tgz > /dev/null && say "state saved"; }
 k=0
 while [ $(( $(date +%s) - T0 )) -lt $((RUN_MIN * 60)) ]; do
-  sleep 300; k=$((k+1)); [ $((k % 6)) -eq 0 ] && save
+  sleep $([ "${DEBUG:-0}" = "1" ] && echo 60 || echo 300); k=$((k+1)); [ $((k % 6)) -eq 0 ] && save
   alive=0; for p in "${P[@]}"; do kill -0 "$p" 2>/dev/null && alive=$((alive+1)); done
   say "minute $(( ($(date +%s) - T0) / 60 )) | jobs alive $alive of $n | listener files $(ls "$MB_DATA"/C/Users/goddu/eduorbex_safety_1217/live/lang/listen/*.json 2>/dev/null | wc -l)"
   [ "$alive" -eq 0 ] && break
 done
 for p in "${P[@]}"; do kill "$p" 2>/dev/null; done   # only the PIDs this run started
-sleep 5; save; say "run end"
+sleep 5; save
+[ "${DEBUG:-0}" = "1" ] && for f in "$L"/*.log; do echo "== $(basename $f): $(wc -l < $f) lines"; grep -E "Error|Traceback|No such|not found|denied|Exception" "$f" | sed -E "s/[A-Za-z0-9_-]{30,}/<x>/g" | tail -n 6; done
+say "run end"
