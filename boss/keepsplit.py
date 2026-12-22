@@ -17,6 +17,7 @@ def last_cfg(a):
     L = [o for o in L if o['Key'].endswith('.json')]
     return json.loads(s3.get_object(Bucket=B, Key=max(L, key=lambda o: o['LastModified'])['Key'])['Body'].read())
 RESCUED = set()
+log('keeper start: Meta', ','.join(map(str, VOICE)), 'on', REPO.split('/')[0])
 while True:
     try:
         runs = [r for R_, T_ in OTHER for r in _gh(T_, f'/repos/{R_}/actions/workflows/meta_worker.yml/runs?per_page=60')['workflow_runs']]   # live check on BOTH accounts: never 2 workers for one Meta account
