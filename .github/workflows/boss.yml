@@ -1,0 +1,28 @@
+name: boss
+run-name: boss ${{ github.event_name }}
+on:
+  workflow_dispatch:
+    inputs:
+      run_min: {required: false, default: "240"}
+  schedule:
+    - cron: "15 */6 * * *"     # every 6 h; a run works 4 h then rests (owner 22 Dec: not 24/7)
+concurrency: {group: boss, cancel-in-progress: false}   # never two boss runs at once (max 1 of the 5 allowed jobs)
+permissions: {contents: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 280
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q boto3 google-api-python-client google-auth > /dev/null
+      - run: bash boss/run.sh
+        env:
+          RUN_MIN: ${{ inputs.run_min || '240' }}
+          GH143: ${{ secrets.GH143 }}
+          GH123: ${{ secrets.GH123 }}
+          DRIVE_LANE: ${{ secrets.DRIVE_LANE }}
+          CF_R2_ENDPOINT: ${{ secrets.CF_R2_ENDPOINT }}
+          CF_R2_ACCESS_KEY_ID: ${{ secrets.CF_R2_ACCESS_KEY_ID }}
+          CF_R2_SECRET_ACCESS_KEY: ${{ secrets.CF_R2_SECRET_ACCESS_KEY }}
