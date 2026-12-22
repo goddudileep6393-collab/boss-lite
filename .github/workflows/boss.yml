@@ -6,9 +6,9 @@ on:
       run_min: {required: false, default: "240"}
       debug: {required: false, default: "0"}
   schedule:
-    - cron: "15 */6 * * *"     # every 6 h; a run works 4 h then rests (owner 22 Dec: not 24/7)
+    - cron: "*/20 * * * *"     # owner 22 Dec: 4 h work, then at least 20 min rest (the rest check below skips a start that comes too soon)
 concurrency: {group: boss, cancel-in-progress: false}   # never two boss runs at once (max 1 of the 5 allowed jobs)
-permissions: {contents: read}
+permissions: {contents: read, actions: read}
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -17,8 +17,25 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - run: pip install -q boto3 google-api-python-client google-auth > /dev/null
-      - run: bash boss/run.sh
+      - id: rest
+        run: |
+          python - <<'P'
+          import json, os, urllib.request, datetime as d
+          h = {"Authorization": "Bearer " + os.environ["GT"]}
+          rs = json.load(urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{os.environ['GR']}/actions/workflows/boss.yml/runs?status=completed&per_page=100", headers=h)))["workflow_runs"]
+          ok = "go=1"
+          for r in rs:
+              t = d.datetime.fromisoformat(r["updated_at"].replace("Z", "+00:00")); s = d.datetime.fromisoformat(r["run_started_at"].replace("Z", "+00:00"))
+              if r["id"] != int(os.environ["RID"]) and (t - s).total_seconds() > 30 * 60:   # a real work run (skipped checks last ~30 s)
+                  if (d.datetime.now(d.timezone.utc) - t).total_seconds() < 20 * 60 and os.environ["EV"] == "schedule": ok = "go=0"
+                  break
+          print("rest check:", ok); open(os.environ["GITHUB_OUTPUT"], "a").write(ok + "\n")
+          P
+        env: {GT: "${{ github.token }}", GR: "${{ github.repository }}", RID: "${{ github.run_id }}", EV: "${{ github.event_name }}"}
+      - if: steps.rest.outputs.go == '1'
+        run: pip install -q boto3 google-api-python-client google-auth > /dev/null
+      - if: steps.rest.outputs.go == '1'
+        run: bash boss/run.sh
         env:
           RUN_MIN: ${{ inputs.run_min || '240' }}
           DEBUG: ${{ inputs.debug || '0' }}
