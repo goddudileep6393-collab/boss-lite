@@ -38,8 +38,10 @@ while True:
             if not ch: continue
             s3.put_object(Bucket=B, Key=f's2work/ai_lane/workers/w{m[1]}/inbox/{n}.json', Body=json.dumps({'name': n, 'prompt': '', 'chat': ch, 'out': f's2work/ai_lane/{n}/', 'max_min': 30, 'stable_s': 60, 'need': 'DONE'}).encode(), ContentType='application/json')
             RESCUED.add(n); log('rescued', n, 'on', m[1])
+        mine = sum(1 for r in runs if r['status'] in ('in_progress', 'queued') and REPO in r.get('url', ''))   # 22 Dec owner: leave slots for storage jobs
         for a in VOICE:
             if a in live: continue
+            if mine >= int(os.environ.get('KV_MAX', '99')): break
             inbox = s3.list_objects_v2(Bucket=B, Prefix=f's2work/ai_lane/workers/w{a}/inbox/', MaxKeys=5).get('KeyCount', 0)
             if not inbox: continue
             cfg = last_cfg(a); name = f"w{a}_{time.strftime('%d%H%M%S')}"; key = f's2work/ai_lane/workers/{name}.json'
@@ -51,6 +53,6 @@ while True:
                                        data=json.dumps({'ref': 'main', 'inputs': {'job': key}}).encode(),
                                        headers={'Authorization': 'token ' + T, 'Accept': 'application/vnd.github+json'})
             urllib.request.urlopen(r, timeout=60)
-            log('started voice worker', name, 'inbox jobs', inbox)
+            log('started voice worker', name, 'inbox jobs', inbox); mine += 1
     except Exception as e: log('error', type(e).__name__, str(e)[:120])
     time.sleep(90)
