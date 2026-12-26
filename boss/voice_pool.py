@@ -2,7 +2,7 @@
 # The workers already use the tab-closing method (send, close, reopen to collect); tabs = 20 is set in startv.py at restore.
 exec(open('vp/line2.py',encoding='utf-8').read().split("if __name__=='__main__':")[0])
 sys.path.insert(0,SP+'stor'); import gh
-PAR=int(os.environ.get('VOICE_PAR','4')); WA=('28','30','31','32','43','44')
+PAR=int(os.environ.get('VOICE_PAR','2')); WA=('28','30','31','32','43','44')
 queue=sys.argv[1:]; run={}; fails=collections.Counter(); lastk=0
 def workers():
     live=[x['display_title'] for st in('in_progress','queued') for x in gh.g(f'/actions/runs?status={st}&per_page=100')['workflow_runs'] if x['name']!='meta-dl' and not re.search(r'/w(3[3-9]|4[0-2])_',x['display_title'])]
