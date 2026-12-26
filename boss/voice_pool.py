@@ -16,6 +16,7 @@ while True:
     while len(run)<PAR:
         if queue: i=queue.pop(0)
         else:
+            break   # HOLD 26 Dec: no new script voices until the explanation check is done; remove this line to go on
             b=[x for x in pick() if x[1] not in run and fails[x[1]]<2]
             B1=set(json.load(open('vp/batches.json'))[0]); b.sort(key=lambda x:x[1] not in B1)
             if not b: break
@@ -28,5 +29,5 @@ while True:
         lastk=time.time()
         try: workers()
         except Exception as e: log('retry',type(e).__name__,str(e)[:80])
-    if not run and not pick(): log('no ready script, waiting'); time.sleep(300)
+    if not run and not queue: log('held: word test finished, script voices wait'); time.sleep(900)
     time.sleep(30)

@@ -161,12 +161,13 @@ def jobs():
         say("unfinished voice scripts resumed first", len(todo))
         # the listening check needs the voice-word-check account key (secret GH_ASR); without it only voice making runs
         # 26 Dec: test of the words still blocking scripts runs first (74 short takes), then the unfinished voices
-        todo = ["tough29"] + [i for i in todo if i not in ("tough26", "tough27", "tough28", "tough29")]
+        todo = ["tough29"]   # 26 Dec: no script voice until the explanation check is done (unfinished voices wait too)
         return [("voices", [HERE + "/voice_pool.py", *todo])] + ([("check", [HERE + "/voice_check.py"])] if os.environ.get("GH_ASR") else [])
     J_ = [("workers", ["tr/keepw.py"]), ("numbers", [HERE + "/numbulk.py"]), 
           ("repair8", ["tr/fix100.py", "vp/batch8.json", "160"]), ("facts", [HERE + "/factsall.py"])]
     J_.append(("factcheck", [HERE + "/fcheck.py"]))
     J_.append(("weak2", [HERE + "/weak2.py"]))
+    J_.append(("flow", [HERE + "/flow26.py"]))
     J_.append(("small", [HERE + "/smallfix.py"]))
     J_.append(("applyweak", [HERE + "/applyweak.py"]))
     if os.path.exists(SP + "/vp/batch9.json") and J(SP + "/vp/batch9.json"): J_.append(("repair9", ["tr/fix100.py", "vp/batch9.json", "100"]))
