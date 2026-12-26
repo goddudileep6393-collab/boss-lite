@@ -16,6 +16,8 @@ For each point choose the ONE place where the film is already talking about that
 - Keep everything the old line says: every fact, name and number stays. Add at most 14 words. No list of more than three names.
 - The sentence must run on from the line before and into the line after, exactly like the film's own voice. Lines are cut in the middle of sentences: read the neighbours.
 - Do not write "picture", "remember", "note that", "for the exam". Do not make a person say or do anything new.
+- A bare name is not enough: the same line or its neighbour must say in plain words what the name means. If it does not fit within 14 words, take only the most important part of the point.
+- Laws must be right for today, December 2026: a replaced law is named as the old one (for example, the Income-tax Act 1961 was replaced by the Income-tax Act 2025 from 1 April 2026; IPC, CrPC and the Evidence Act were replaced on 1 July 2024).
 - Add only what you are sure every standard textbook says. No extra dates or numbers beyond the point itself.
 {note}
 Answer only with these lines, one for each point:

@@ -7,25 +7,42 @@ say = lambda *a: print(time.strftime('%T'), *a, flush=True); J = lambda p: json.
 def step(m, N):
     if not N: return
     say(m, len(N)); t = time.time()
-    try: rc = subprocess.run([sys.executable, '-u', H + '/lw_step.py', m, ','.join(N)], timeout=3600).returncode
+    try: rc = subprocess.run([sys.executable, '-u', H + '/lw_step.py', m, ','.join(N)], timeout=3600, env=NEWQ).returncode
     except subprocess.TimeoutExpired: rc = 'over an hour'
     say(m, 'rc', rc, 'min', round((time.time() - t) / 60, 1))
+NEWQ = {**os.environ, 'ASKPRE': 'lw3_'}   # own chat names: the check programs would take the saved answer of an OLDER text otherwise
+def once():   # 27 Dec: checks that the version before this one may have made from saved answers of an older text are put aside, its line changes are taken back
+    if X('tr/lw3.done') or not os.path.isdir('tr/stale_bk'): return
+    B = os.path.join(os.path.dirname(O.rstrip('/')), 'orig_before_repair') + '/'; c = 0
+    for n in sorted({os.path.basename(p)[:-5] for p in glob.glob('tr/stale_bk/*/*.json')}):
+        for d in 'fhb mn sf fx fxs fxok'.split():
+            p = f'tr/{d}/{n}.json'
+            if X(p): os.makedirs('tr/stale_bk2/' + d, exist_ok=True); os.replace(p, f'tr/stale_bk2/{d}/{n}.json')
+        D = J(O + n + '.json')
+        if (D.get('repaired') or {}).get('by') == 'lw_step': D.pop('repaired')
+        if X(B + n + '.json') and os.path.getmtime(B + n + '.json') > time.time() - 6 * 3600:
+            Z = J(B + n + '.json')
+            for k in D['tr']:
+                if k in Z['tr'] and Z['en'].get(k) == D['en'][k] and Z['tr'][k] != D['tr'][k]: D['tr'][k] = Z['tr'][k]; c += 1
+        json.dump(D, open(O + n + '.json.t', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(O + n + '.json.t', O + n + '.json')
+    open('tr/lw3.done', 'w').write(time.strftime('%F %T')); say('put aside, lines taken back', c)
 def names():
     W = set(J('tr/weak.json')); return sorted(n for n in (os.path.basename(p)[:-5] for p in glob.glob(O + '*.json')) if n.count('_') == 1 and n.split('_')[0] not in W and n.split('_')[1] in ('te', 'hi', 'ta', 'kn', 'ml') and X(f"tr/scr/{n.split('_')[0]}.json"))
 rep = lambda n: bool(J(O + n + '.json').get('repaired'))
 def busy_():   # a step started by the version before this one is allowed to finish
     for p in glob.glob('/proc/[0-9]*/cmdline'):
         try:
-            if b'lw_step.py' in open(p, 'rb').read(): return True
+            if any(x in c for c in [open(p, 'rb').read()] for x in (b'lw_step.py', b'fh2.py', b'tr/mean.py', b'stufix.py')): return True
         except OSError: pass
     return False
 def tool(p, folder, N):
     N = [n for n in N if not X(f'tr/{folder}/{n}.json')]
     if not N: return
     say(folder, 'to do', len(N))
-    try: say(p, 'rc', subprocess.run([sys.executable, '-u', p, 'pilot', ','.join(N)], timeout=3600).returncode)
+    try: say(p, 'rc', subprocess.run([sys.executable, '-u', p, 'pilot', ','.join(N)], timeout=3600, env=NEWQ).returncode)
     except subprocess.TimeoutExpired: say(p, 'over an hour')
 while busy_(): time.sleep(20)
+once()
 while True:
     try:
         N = names(); L = [n for n in N if not X(f'tr/fxok/{n}.json')]; say('names', len(N), 'not passed', len(L))
