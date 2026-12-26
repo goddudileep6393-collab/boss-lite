@@ -1,5 +1,8 @@
 name: vphone
-on: {workflow_dispatch: {}}
+on:
+  workflow_dispatch:
+    inputs:
+      api: {required: false, default: "34"}
 permissions: {contents: read}
 jobs:
   run:
@@ -15,4 +18,5 @@ jobs:
       - run: pip install -q google-api-python-client google-auth > /dev/null
       - run: python -u boss/vphone.py
         env:
+          API: ${{ inputs.api }}
           DRIVE_LANE: ${{ secrets.DRIVE_LANE }}

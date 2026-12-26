@@ -12,7 +12,7 @@ def fetch(n, p):
 def sh(c, t=60):
     try: r = subprocess.run(c, shell=True, capture_output=True, text=True, timeout=t, errors="replace"); return (r.stdout + r.stderr).strip()
     except subprocess.TimeoutExpired: return "TIMEOUT"
-fetch("vphone_app.apk", W + "app.apk"); fetch("vphone_cfg.json", W + "cfg.json"); C = json.load(open(W + "cfg.json")); PK = C["package"]; log("files here")
+fetch("vphone_app.apk", W + "app.apk"); fetch("vphone_cfg.json", W + "cfg.json"); C = json.load(open(W + "cfg.json")); C["api"] = os.environ.get("API") or C["api"]; PK = C["package"]; log("files here")
 S = os.environ.get("ANDROID_HOME") or "/usr/local/lib/android/sdk"; B = S + "/cmdline-tools/latest/bin/"; A = S + "/platform-tools/adb "; IMG = f"system-images;android-{C['api']};google_apis;x86_64"
 sh(f"yes | {B}sdkmanager --licenses", 90); sh(f'{B}sdkmanager "emulator" "platform-tools" "{IMG}"', 600); log("image", os.path.isdir(S + "/" + IMG.replace(";", "/")))
 os.environ["ANDROID_AVD_HOME"] = W + "avd"; os.makedirs(W + "avd", exist_ok=True)
@@ -29,8 +29,8 @@ def shot(n):
     x = open(W + f"out/{n}.xml", encoding="utf-8", errors="replace").read() if os.path.exists(W + f"out/{n}.xml") else ""; return x
 if "Success" in r:
     sh(A + "logcat -c"); sh(A + f"shell monkey -p {PK} -c android.intent.category.LAUNCHER 1")
-    for n in range(1, 6):
+    for n in range(1, 8):
         time.sleep(14); x = shot(f"s{n}"); alive = bool(sh(A + f"shell pidof {PK}")); front = PK in sh(A + "shell dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'"); log("look", n, "app running", alive, "in front", front, "texts", len(re.findall(r'text="[^"]+"', x)))
     open(W + "out/log.txt", "w").write(sh(A + "logcat -d -t 6000", 60)); log("crash lines", len(re.findall(r"FATAL EXCEPTION|Fatal signal", open(W + "out/log.txt").read())))
-sh(f"cd {W} && tar czf out.tgz out"); n = "vphone_out_" + time.strftime("%H%M%S") + ".tgz"
+sh(f"cd {W} && tar czf out.tgz out"); n = f"vphone_out_a{C['api']}_" + time.strftime("%H%M%S") + ".tgz"
 D.d.files().create(body={"name": n, "parents": [FOLDER]}, media_body=MediaFileUpload(W + "out.tgz"), fields="id").execute(num_retries=5); log("saved", n); sh(A + "emu kill", 20)
