@@ -65,6 +65,16 @@ def adapt():
         s = open(p, encoding="utf-8").read(); n = s.replace("and lignin \u0c15\u0c4a\u0c28\u0c4d\u0c28\u0c3f", "\u0c07\u0c02\u0c15\u0c3e lignin \u0c15\u0c4a\u0c28\u0c4d\u0c28\u0c3f")
         if n != s: open(p, "w", encoding="utf-8").write(n); say("877 te line fixed")
     # 26 Dec: every held claim of these scripts is confirmed with a source and matches the live line (checked 17 of the wait list)
+    # 26 Dec: the last number lines written as words by hand (numfix.json); used only while the line is unchanged
+    nf = 0
+    for i, l, k, base, voice in json.load(open(HERE + "/numfix.json", encoding="utf-8")):
+        src = MB + "/C/Users/goddu/eduorbex_safety_1217/live/lang/out2/%s_%s.json" % (i, l); f = SP + "/tr/num/%s_%s.json" % (i, l)
+        if not os.path.exists(src) or json.load(open(src, encoding="utf-8"))["tr"].get(k) != base: continue
+        os.makedirs(SP + "/tr/num", exist_ok=True)
+        Z = json.load(open(f, encoding="utf-8")) if os.path.exists(f) else {"id": i, "lang": l, "base": {}, "voice": {}, "not_ok": {}}
+        if Z["base"].get(k) == base and Z["voice"].get(k) == voice: continue
+        Z["base"][k] = base; Z["voice"][k] = voice; Z.get("not_ok", {}).pop(k, None); json.dump(Z, open(f, "w", encoding="utf-8"), ensure_ascii=False); nf += 1
+    if nf: print("number lines filled", nf)
     # 26 Dec: every difficult word of these 65 scripts tested right (listening test of 26102650, same rule as release1.py)
     TF = {'401a', '600b', '498', '901', '160', '021', '219b', '379', '466', '624', '699b', '878b', '071', '318', '143', '268', '399', '468', '910', '010a', '512b', '723b', '855', '189', '029', '212', '672a', '574', '291b', '163', '755', '844', '457', '291a', '464', '134', '180', '433', '617a', '155', '702a', '625', '840b', '103', '662', '288', '521b', '486b', '068a', '169', '359b', '664b', '502b', '863a', '082', '872', '642', '397', '645', '263', '552', '983a', '679b', '265', '962'}
     p = SP + "/vp/hold_facts_tough.json"
@@ -131,12 +141,12 @@ def jobs():
         say("unfinished voice scripts resumed first", len(todo))
         # the listening check needs the voice-word-check account key (secret GH_ASR); without it only voice making runs
         # 26 Dec: test of the words still blocking scripts runs first (74 short takes), then the unfinished voices
-        import shutil; shutil.copy(HERE + "/zprodtough26.py", SP + "/zprodtough26.py"); shutil.copy(HERE + "/tough26.json", SP + "/vp/tough26.json")
         todo = ["tough26"] + [i for i in todo if i != "tough26"]
         return [("voices", [HERE + "/voice_pool.py", *todo])] + ([("check", [HERE + "/voice_check.py"])] if os.environ.get("GH_ASR") else [])
     J_ = [("workers", ["tr/keepw.py"]), ("numbers", [HERE + "/numbulk.py"]), ("moved", ["tr/swapfix.py"]), ("lastcheck", ["tr/fxfinal.py"]),
           ("repair8", ["tr/fix100.py", "vp/batch8.json", "160"]), ("facts", ["tr/facts1225c.py"])]
     J_.append(("factcheck", [HERE + "/fcheck.py"]))
+    J_.append(("small", [HERE + "/smallfix.py"]))
     if os.path.exists(SP + "/vp/batch9.json") and J(SP + "/vp/batch9.json"): J_.append(("repair9", ["tr/fix100.py", "vp/batch9.json", "100"]))
     if os.path.exists(MB + "/E/mb_builds/eduorbex_reels_v2/library/lib.db"): J_.append(("samples", ["n11/new11.py"]))
     return J_
