@@ -16,7 +16,7 @@ for _ in range(6):
     time.sleep(8)
 rd = W + "ready"; open(rd, "w").write(s); up(rd, f"vmulti_ready_{IN['tag']}_{NUM}")   # wait for the others, so that all run at the same time
 t0 = time.time()
-while time.time() - t0 < 420 and len(q1(f"name contains 'vmulti_ready_{IN['tag']}' and '{FOLDER}' in parents")) < 4: time.sleep(10)
+while time.time() - t0 < IN.get('wait', 420) and len(q1(f"name contains 'vmulti_ready_{IN['tag']}' and '{FOLDER}' in parents")) < 4: time.sleep(10)
 log("copies ready", len(q1(f"name contains 'vmulti_ready_{IN['tag']}' and '{FOLDER}' in parents")))
 nrm = lambda a: " ".join(a.replace("\u200c", "").replace("\u200b", "").split())
 if s == "SIGNED IN":
