@@ -47,7 +47,7 @@ def seg(j):
     st = min(.25, max(0, L - d - .1)); r = max(1.0, (d + .1) / (L - st)); 
     if r > 1: slow.append((k, round(d, 1), round(L, 1)))
     vf = f"trim=start={st},setpts=(PTS-STARTPTS)*{r:.4f},fps={FPS},scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,format=yuv420p"
-    subprocess.run([FF, "-v", "error", "-y", "-i", W + f"c/{k}.mp4", "-an", "-vf", vf, "-frames:v", str(n), "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-video_track_timescale", "15360", W + f"s{j:04d}.mp4"], check=True)
+    subprocess.run([FF, "-v", "error", "-y", "-i", W + f"c/{k}.mp4", "-an", "-vf", vf, "-frames:v", str(n), "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-maxrate", "3500k", "-bufsize", "7000k", "-video_track_timescale", "15360", W + f"s{j:04d}.mp4"], check=True)
     x = np.frombuffer(subprocess.run([FF, "-v", "error", "-ss", str(st), "-i", W + f"c/{k}.mp4", "-t", str(d), "-ac", "1", "-ar", str(SR), "-f", "s16le", "-"], capture_output=True).stdout, np.int16).astype(np.float32).copy()
     if len(x) > 4000:
         f = min(len(x) // 2, int(.12 * SR)); x[:f] *= np.linspace(0, 1, f); x[-f:] *= np.linspace(1, 0, f); z = np.sqrt(np.mean(x ** 2)); x *= min(1.0, 260 / max(z, 1)); a = int(F0[j] / FPS * SR); amb[a:a + len(x)] += x[:len(amb) - a]   # scene sound about 22 dB under the voice
@@ -56,6 +56,16 @@ open(W + "l.txt", "w").write("".join(f"file '{W}s{j:04d}.mp4'\n" for j in range(
 subprocess.run([FF, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", W + "l.txt", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", W + "a.raw", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart", out], check=True)
 i = subprocess.run([FF, "-i", out], capture_output=True, text=True).stderr; print("clips shown slower because the line is longer", len(slow), "| MB", round(os.path.getsize(out) / 1e6, 1), re.search(r"Duration: [\d:.]+", i)[0], flush=True)
 json.dump({"times": T, "slow": slow}, open(W + "times.json", "w"))
-for p, m in ((out, "video/mp4"), (W + "times.json", "application/json")):
-    D._ex(D.d.files().create(body={"name": os.path.basename(p) if p == out else f"video_{RID}_{LG}_times.json", "parents": [FOLDER]}, media_body=MediaIoBaseUpload(io.BytesIO(open(p, "rb").read()), mimetype=m, resumable=True), fields="id"))
+def send(p, name, m):
+    for t in range(6):
+        try:
+            rq = D.d.files().create(body={"name": name, "parents": [FOLDER]}, media_body=MediaFileUpload(p, mimetype=m, resumable=True, chunksize=8 << 20), fields="id,size"); r = None
+            while r is None: _, r = rq.next_chunk(num_retries=6)
+            assert int(r["size"]) == os.path.getsize(p); return
+        except Exception as e:
+            print("upload try", t + 1, type(e).__name__, str(e)[:160].replace(FOLDER, "*"), flush=True)
+            if t == 5: raise
+            D._reset(); time.sleep(10 * (t + 1))
+from googleapiclient.http import MediaFileUpload
+send(out, os.path.basename(out), "video/mp4"); send(W + "times.json", f"video_{RID}_{LG}_times.json", "application/json")
 print("JOINED", flush=True)
