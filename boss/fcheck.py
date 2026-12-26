@@ -42,5 +42,5 @@ def one_(i):
     except Exception as e: say(i, 'ERROR', type(e).__name__, str(e)[:150])
 say('held scripts to re-check', len(held))
 S._refresh(True); threading.Thread(target=keeper, daemon=True).start()
-with _TP(14) as x: list(x.map(one_, held))
+with _TP(40) as x: list(x.map(one_, held))
 say('FCHECK END', len([i for i in held if os.path.exists(f'vp/fcheck/{i}.json')]), 'of', len(held))
