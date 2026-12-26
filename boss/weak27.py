@@ -2,9 +2,9 @@
 # and lastword.py gives it the last checks. Below 8 -> at most 14 lines are improved at the places both named; the result is a SUGGESTION (tr/weak27.json), read before use.
 import os, sys, re, json, time, threading, hashlib
 exec(open(os.path.dirname(os.path.abspath(__file__)) + '/weak2.py', encoding='utf-8').read().split('\nWKS26 = ')[0])
-STOPF = SP + 'tr/STOP_WEAK27'; RF = 'tr/weak27.json'; W = j_(RF) if os.path.exists(RF) else {}; K = threading.Lock()
+STOPF = SP + 'tr/STOP_WEAK27'; RF = 'tr/weak27.json'; WR = j_(RF) if os.path.exists(RF) else {}; K = threading.Lock()
 def keep_(i, d):
-    with K: W[i] = d; json.dump(W, open(RF + '.t', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(RF + '.t', RF)
+    with K: WR[i] = d; json.dump(WR, open(RF + '.t', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(RF + '.t', RF)
 def ctl():
     z = S._ex(S.d.files().list(q=f"name='sign_ctl.json' and '{S.folder}' in parents and trashed=false", pageSize=1, fields='files(id)'))['files']; return json.loads(S.d.files().get_media(fileId=z[0]['id']).execute()) if z else {}
 names_ = lambda t: {w for w in re.findall(r'(?<![.?!"\u201c] )(?<!^)\b[A-Z][A-Za-z\-]+', t)}
@@ -22,7 +22,7 @@ def improve_(i, h, rnd, E, rs):
 def go(i):
     try:
         E = {k: v for k, v in j_(O + f'{i}_te.json')['en'].items()}; h = hashlib.md5(' '.join(v.strip() for v in E.values()).encode()).hexdigest()[:6]
-        if W.get(i, {}).get('h') == h and W[i].get('end'): return
+        if WR.get(i, {}).get('h') == h and WR[i].get('end'): return
         rs = listen(i, f'w7l_{h}', E)
         if not rs: return
         sc = [r['score'] for r in rs]; d = dict(h=h, scores=sc, readers=rs, at=time.strftime('%F %T'))
