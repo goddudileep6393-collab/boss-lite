@@ -8,6 +8,7 @@ def up(p, n): D.d.files().create(body={"name": n, "parents": [FOLDER]}, media_bo
 def look(w):
     x = ui_(); t = [html.unescape(c) for c in re.findall(r'(?:text|content-desc)="([^"]+)"', x)]
     if any("isn't responding" in c for c in t): press(x, ["Wait"]); time.sleep(3); x = ui_(); t = [html.unescape(c) for c in re.findall(r'(?:text|content-desc)="([^"]+)"', x)]
+    if "Turn on notifications" in t: press(x, ["Close sheet"]); time.sleep(3); x = ui_(); t = [html.unescape(c) for c in re.findall(r'(?:text|content-desc)="([^"]+)"', x)]
     j = " ".join(t); s = "LOGIN SCREEN" if re.search(r"Log in or create|Get started with Meta AI|Password", j) else "SIGNED IN" if re.search(r"Ask Meta AI|Reply…", j) else "OTHER"
     RES["looks"].append([w, round(time.time()), s, t[:25]]); log("look", w, s); return s, x
 for _ in range(6):
