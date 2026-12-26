@@ -46,7 +46,7 @@ if __name__ == '__main__':
     S._refresh(True); threading.Thread(target=keeper, daemon=True).start()
     while True:
         try:
-            c = ctl(); hand = c.get('hand', {}); L = j_('tr/weak.json'); en = lambda i: j_(O + f'{i}_te.json')['en']; AP = j_('tr/sign_applied.json') if os.path.exists('tr/sign_applied.json') else {}
+            c = ctl(); hand = c.get('hand', {}); L = j_('tr/weak.json'); en = lambda i: j_(O + f'{i}_te.json')['en']; AP = j_('vp/sign_applied.json') if os.path.exists('vp/sign_applied.json') else {}
             wait_ = [i for i in L if i in hand and any(k in en(i) and en(i)[k].strip() != v.strip() and k not in AP.get(i, {}).get('dropped', []) for k, v in hand[i].items())]   # approved lines on their way in: heard after that
             T = [i for i in L if i not in wait_]; note_('WEAK27 weak', len(L), 'waiting for their approved lines', len(wait_), wait_[:12])
             with TPX(80) as x: list(x.map(go, T))
