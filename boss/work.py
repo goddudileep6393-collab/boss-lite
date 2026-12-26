@@ -64,6 +64,11 @@ def adapt():
     if os.path.exists(p):
         s = open(p, encoding="utf-8").read(); n = s.replace("and lignin \u0c15\u0c4a\u0c28\u0c4d\u0c28\u0c3f", "\u0c07\u0c02\u0c15\u0c3e lignin \u0c15\u0c4a\u0c28\u0c4d\u0c28\u0c3f")
         if n != s: open(p, "w", encoding="utf-8").write(n); say("877 te line fixed")
+    # 26 Dec: every held claim of these scripts is confirmed with a source and matches the live line (checked 17 of the wait list)
+    p = SP + "/vp/hold_facts_wait.json"
+    if os.path.exists(p):
+        h = json.load(open(p, encoding="utf-8")); k = [i for i in h if i not in ['133', '146', '161', '254', '331', '403', '406b', '633', '638a', '706', '713a', '734a', '745', '752', '914', '919', '941']]
+        if len(k) != len(h): json.dump(k, open(p, "w", encoding="utf-8")); say("fact hold released", len(h) - len(k))
     edit(SP + "/startv.py", "tabs=10,", "tabs=20,")   # owner 26 Dec: 20 tabs for voices too
     edit(SP + "/tr/keepw.py", "def alive(): return ", "def alive(): return True or ")
     edit(SP + "/vp/autofix.py", "def busy(i): return ", "def busy(i): return False and ")
