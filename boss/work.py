@@ -196,6 +196,12 @@ def save():
 
 from googleapiclient.http import MediaFileUpload
 restore(); adapt()
+if LANE == "text" and not PLAN:   # 26 Dec: the text folder (about 95 pages) is listed once here; every program reads this list and then asks only for newer files
+    T_ = json.load(open(SP + "/tr/folder.json", encoding="utf-8"))["id"]; os.makedirs("/tmp/laneidx", exist_ok=True)
+    for k_ in range(6):
+        try:
+            Z_ = globals().get("Z_") or LaneS3(None, T_); Z_._refresh(); json.dump({"t": Z_.t, "idx": Z_.idx}, open("/tmp/laneidx/idx_" + T_ + ".json", "w")); os.environ["LANE_IDX"] = "/tmp/laneidx"; say("files listed once", len(Z_.idx)); break
+        except Exception as e: say("listing stopped, goes on", type(e).__name__); time.sleep(30)
 mark = time.time()
 os.chdir(SP)
 if LANE == "text" and not PLAN: next_batch()
