@@ -48,10 +48,9 @@ def safe(a):
     except SystemExit: raise
     except Exception as e: log(*a,'error',type(e).__name__,str(e)[:80])
 S._refresh(True); threading.Thread(target=keeper,daemon=True).start(); log('HOLES to do',len(ids))
-for turn in range(6):
+for turn in range(200):   # keeps listening: a script whose text changed is read again (one() skips unchanged text)
     T=[(r,n) for r in ids[:20] for n in(1,2)]+[(r,1) for r in ids[20:]]+[(r,2) for r in ids[20:]]
-    with TPX(250) as X: list(X.map(safe,T))
+    with TPX(400) as X: list(X.map(safe,T))
     miss=[(r,n) for r in ids for n in(1,2) if str(n) not in R.get(r,{}).get('v',{})]; log('HOLES turn',turn,'scripts',len(R),'missing answers',len(miss))
-    if not miss: break
     time.sleep(120)
 log('HOLES END',len(R)); os._exit(0)
