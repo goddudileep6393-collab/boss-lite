@@ -192,13 +192,13 @@ def jobs():
     J_.append(("factcheck", [HERE + "/fcheck.py"]))
     J_.append(("weak2", [HERE + "/weak2.py"]))
     J_.append(("flow", [HERE + "/flow26.py"]))
-    J_.append(("sign", [HERE + "/sign26.py"]))
+    J_.append(("sign", [HERE + "/sign27.py"]))
     J_.append(("small", [HERE + "/smallfix.py"]))
     J_.append(("applyweak", [HERE + "/applyweak.py"]))
     if os.path.exists(SP + "/vp/batch9.json") and J(SP + "/vp/batch9.json"): J_.append(("repair9", ["tr/fix100.py", "vp/batch9.json", "100"]))
     if os.path.exists(MB + "/E/mb_builds/eduorbex_reels_v2/library/lib.db"): J_.append(("samples", ["n11/new11.py"]))
     J_.sort(key=lambda x: x[0] not in ("workers", "flow"))
-    J_ = [(n_, a_ if n_ in ("workers", "flow", "samples") else [HERE + "/after.py", "flow.log" if n_ == "sign" else "sign.log", *a_]) for n_, a_ in J_]   # 26 Dec: explanation check first, all tabs
+    J_ = [(n_, a_ if n_ in ("workers", "flow", "samples") else [HERE + "/after.py", "flow.log", *a_]) for n_, a_ in J_]   # 26 Dec: explanation check first, all tabs
     return J_
 
 mark = 0; seq = 0
