@@ -60,6 +60,10 @@ def adapt():
     if os.path.exists(p):
         s = open(p, encoding="utf-8").read(); n = s.replace("\u0c15\u0c82\u0ca6\u0cc1", "\u0c15\u0c82\u0c26\u0c41")
         if n != s: open(p, "w", encoding="utf-8").write(n); say("451 te line fixed")
+    p = MB + "/C/Users/goddu/eduorbex_safety_1217/live/lang/out2/877_te.json"   # English "and" left in a corrected Telugu line (M113)
+    if os.path.exists(p):
+        s = open(p, encoding="utf-8").read(); n = s.replace("and lignin \u0c15\u0c4a\u0c28\u0c4d\u0c28\u0c3f", "\u0c07\u0c02\u0c15\u0c3e lignin \u0c15\u0c4a\u0c28\u0c4d\u0c28\u0c3f")
+        if n != s: open(p, "w", encoding="utf-8").write(n); say("877 te line fixed")
     edit(SP + "/startv.py", "tabs=10,", "tabs=20,")   # owner 26 Dec: 20 tabs for voices too
     edit(SP + "/tr/keepw.py", "def alive(): return ", "def alive(): return True or ")
     edit(SP + "/vp/autofix.py", "def busy(i): return ", "def busy(i): return False and ")
