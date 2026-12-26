@@ -194,6 +194,7 @@ def jobs():
     J_.append(("flow", [HERE + "/flow26.py"]))
     J_.append(("sign", [HERE + "/sign27.py"]))
     J_.append(("depth", [HERE + "/depth.py"]))
+    J_.append(("section", [HERE + "/section.py"]))
     J_.append(("signapply", [HERE + "/signapply.py"]))
     J_.append(("small", [HERE + "/smallfix.py"]))
     J_.append(("applyweak", [HERE + "/applyweak.py"]))
