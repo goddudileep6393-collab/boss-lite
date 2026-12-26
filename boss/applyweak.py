@@ -90,7 +90,7 @@ def main():
     while time.time() - t0 < 3.6 * 3600:
         RES_ = jl('vp/weak2/result2.json') if os.path.exists('vp/weak2/result2.json') else {}; weak = set(jl('tr/weak.json')); go = []
         for i, v in RES_.items():
-            if 'passed' not in v or i in AP or (i not in weak and i in NT): continue
+            if 'passed' not in v or i in AP or i not in weak: continue   # 26 Dec owner: weak scripts only
             why = '' if i in READ else guard(i, jl(LIVEO + f'{i}_te.json')['en'], best_(v)['en'], MCk.get(i, {}))
             if why:
                 if i not in told: told.add(i); log(i, 'WAITS FOR READING:', why)

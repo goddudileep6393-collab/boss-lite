@@ -193,6 +193,7 @@ def jobs():
     J_.append(("weak2", [HERE + "/weak2.py"]))
     J_.append(("flow", [HERE + "/flow26.py"]))
     J_.append(("sign", [HERE + "/sign27.py"]))
+    J_.append(("signapply", [HERE + "/signapply.py"]))
     J_.append(("small", [HERE + "/smallfix.py"]))
     J_.append(("applyweak", [HERE + "/applyweak.py"]))
     if os.path.exists(SP + "/vp/batch9.json") and J(SP + "/vp/batch9.json"): J_.append(("repair9", ["tr/fix100.py", "vp/batch9.json", "100"]))

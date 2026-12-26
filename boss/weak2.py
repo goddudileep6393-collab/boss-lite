@@ -123,7 +123,7 @@ low = lambda i: min(r['score'] for r in j_(f'tr/scr/{i}.json')['readers'])
 has = {f[:-5] for f in os.listdir('tr/scr') if f.endswith('.json')}
 weakset = [i for i in j_('tr/weak.json') if i in has and os.path.exists(O + f'{i}_te.json') and low(i) < 8]
 lows = [i for i in sorted(has - set(j_('tr/weak.json'))) if os.path.exists(O + f'{i}_te.json') and low(i) < 8 and i not in ('006b',)]
-work_ = sorted(weakset, key=lambda i: -low(i)) + lows
+work_ = sorted(weakset, key=lambda i: -low(i))   # 26 Dec owner: no full rewrites of scripts that are not weak, only small repairs (sign27.py)
 note_('weak', len(weakset), 'others below 8', len(lows))
 S._refresh(True); threading.Thread(target=keeper, daemon=True).start()
 for pass_ in range(1, 9):   # a script stopped by a Drive refusal or an unusable answer is tried again
@@ -132,7 +132,7 @@ for pass_ in range(1, 9):   # a script stopped by a Drive refusal or an unusable
         for f_ in glob.glob(O + '*_te.json'):
             try: VOC26 |= set(re.findall(r'\b[a-z]{3,}\b', ' '.join(j_(f_)['en'].values())))
             except Exception: pass
-    WK26 = set(j_('tr/weak.json')); NT26 = set(j_('vp/notouch26.json')); fix_ = [i for i, v in RES.items() if (i in WK26 or i not in NT26) and 'passed' in v and i not in READ26 and '7' not in v['rounds'] and any(diff26(j_(O + f'{i}_te.json')['en'], v['rounds'][str(v['passed'])]['en']))]
+    WK26 = set(j_('tr/weak.json')); NT26 = set(j_('vp/notouch26.json')); fix_ = [i for i, v in RES.items() if i in WK26 and 'passed' in v and i not in READ26 and '7' not in v['rounds'] and any(diff26(j_(O + f'{i}_te.json')['en'], v['rounds'][str(v['passed'])]['en']))]
     rx_ = TPX(60); rf_ = [rx_.submit(restore26, i) for i in fix_]; note_('facts to put back', len(fix_), fix_[:40])
     if not todo_ and not fix_: break
     note_('pass', pass_, 'to do', len(todo_))
