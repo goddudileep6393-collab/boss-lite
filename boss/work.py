@@ -60,6 +60,13 @@ def adapt():
     if os.path.exists(p):
         s = open(p, encoding="utf-8").read(); n = s.replace("\u0c15\u0c82\u0ca6\u0cc1 \u0c30\u0c02\u0c17\u0c41\u0c32\u0c4b", "\u0c17\u0c4b\u0c27\u0c41\u0c2e \u0c30\u0c02\u0c17\u0c41\u0c32\u0c4b")
         if n != s: open(p, "w", encoding="utf-8").write(n); say("451 te line fixed")
+    for i_, k_, a_, b_ in (("945", "M116", "రవికి నరం ద్వారా ఇంకా బలమైన మందు కావాలి.", "రవికి రక్తనాళం ద్వారా ఎక్కించే ఇంకా బలమైన మందు కావాలి."),
+                           ("483a", "M89", "కొన్ని చోట్ల తమ సొంత గ్రామ సభలు ఏర్పాటు చేసుకున్నారు.", "కొన్ని చోట్ల ఊరిని నడిపే తమ సొంత గ్రామ మండళ్లు ఏర్పాటు చేసుకున్నారు."),
+                           ("332", "M17", "దాని కొన్ని భాగాలను మంచు కప్పేసింది, ఆ మంచు కరుగుతోంది.", "దాని కొన్ని భాగాలను అప్పట్లో మంచు కప్పేసింది, ఆ మంచు కరుగుతూ ఉండేది.")):
+        p = MB + f"/C/Users/goddu/eduorbex_safety_1217/live/lang/out2/{i_}_te.json"   # 26 Dec: meaning faults found by reading
+        if os.path.exists(p):
+            d_ = J(p)
+            if d_["tr"].get(k_, "").strip() == a_: d_["tr"][k_] = b_; json.dump(d_, open(p, "w", encoding="utf-8"), ensure_ascii=False); say("meaning line fixed", i_)
     p = MB + "/C/Users/goddu/eduorbex_safety_1217/live/lang/out2/451_te.json"   # a Kannada word inside a Telugu line (M4)
     if os.path.exists(p):
         s = open(p, encoding="utf-8").read(); n = s.replace("\u0c15\u0c82\u0ca6\u0cc1 \u0c30\u0c02\u0c17\u0c41\u0c32\u0c4b", "\u0c17\u0c4b\u0c27\u0c41\u0c2e \u0c30\u0c02\u0c17\u0c41\u0c32\u0c4b")
@@ -172,6 +179,8 @@ def jobs():
     J_.append(("applyweak", [HERE + "/applyweak.py"]))
     if os.path.exists(SP + "/vp/batch9.json") and J(SP + "/vp/batch9.json"): J_.append(("repair9", ["tr/fix100.py", "vp/batch9.json", "100"]))
     if os.path.exists(MB + "/E/mb_builds/eduorbex_reels_v2/library/lib.db"): J_.append(("samples", ["n11/new11.py"]))
+    J_.sort(key=lambda x: x[0] not in ("workers", "flow"))
+    J_ = [(n_, a_ if n_ in ("workers", "flow", "samples") else [HERE + "/after.py", *a_]) for n_, a_ in J_]   # 26 Dec: explanation check first, all tabs
     return J_
 
 mark = 0; seq = 0

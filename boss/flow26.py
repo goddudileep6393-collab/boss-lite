@@ -42,7 +42,7 @@ def safe(a):
 S._refresh(True); threading.Thread(target=keeper,daemon=True).start(); log('FLOW to do',len(ids))
 for turn in range(6):
     T=[(r,n) for r in ids[:20] for n in(1,2)]+[(r,1) for r in ids[20:]]+[(r,2) for r in ids[20:]]
-    with TPX(200) as X: list(X.map(safe,T))
+    with TPX(400) as X: list(X.map(safe,T))
     miss=[(r,n) for r in ids for n in(1,2) if str(n) not in R.get(r,{}).get('v',{})]; log('FLOW turn',turn,'scripts',len(R),'missing answers',len(miss))
     if not miss: break
     time.sleep(120)
