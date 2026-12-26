@@ -2,6 +2,8 @@
 exec(open('tr/num.py',encoding='utf-8').read().split("\nif __name__=='__main__':")[0])
 import collections, hashlib
 SIZE=50
+# 27 Dec phone test: the app reads plain numbers, years, decimals and % rightly; only these forms were read wrongly or are doubtful
+RISK=re.compile(r'[₹£$€]|\bRs\.?\s?\d|(?:రూ|रु|ரூ|ರೂ|രൂ)\.\s?\d|\b\d{1,2}:\d{2}\b|\b\d+/\d+\b|\b\d{1,2},[1-9]\d\d\b')
 def pending():
     R=collections.defaultdict(list); Q={}
     for x in os.listdir(O):
@@ -11,7 +13,7 @@ def pending():
         if l not in LG or i in WEAK or not os.path.exists(SP+f'tr/scr/{i}.json'): continue
         D=json.load(open(O+x,encoding='utf-8'))
         if not D.get('repaired'): continue
-        dg={k:t for k,t in D['tr'].items() if re.search(r'\d',t or '')}
+        dg={k:t for k,t in D['tr'].items() if RISK.search(t or '')}
         Z=json.load(open(NU+x,encoding='utf-8')) if os.path.exists(NU+x) else {'base':{},'voice':{}}
         have={k:Z['voice'][k] for k,t in dg.items() if Z['base'].get(k)==t and k in Z['voice']}
         if len(have)<len(dg):
