@@ -31,6 +31,6 @@ if "Success" in r:
     sh(A + "logcat -c"); sh(A + f"shell monkey -p {PK} -c android.intent.category.LAUNCHER 1")
     for n in range(1, 8):
         time.sleep(14); x = shot(f"s{n}"); alive = bool(sh(A + f"shell pidof {PK}")); front = PK in sh(A + "shell dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'"); log("look", n, "app running", alive, "in front", front, "texts", len(re.findall(r'text="[^"]+"', x)))
-    open(W + "out/log.txt", "w").write(sh(A + "logcat -d -t 6000", 60)); log("crash lines", len(re.findall(r"FATAL EXCEPTION|Fatal signal", open(W + "out/log.txt").read())))
-sh(f"cd {W} && tar czf out.tgz out"); n = f"vphone_out_a{C['api']}_" + time.strftime("%H%M%S") + ".tgz"
+    open(W + "out/log.txt", "w").write(sh(A + "logcat -d -t 6000", 60)); log("login screen", "Log in or create an account" in x, "| app running", alive); log("crash lines", len(re.findall(r"FATAL EXCEPTION|Fatal signal", open(W + "out/log.txt").read())))
+sh(f"cd {W} && tar czf out.tgz out"); n = f"vphone_out_a{C['api']}_n{os.environ.get('NUM','1')}_" + time.strftime("%H%M%S") + ".tgz"
 D.d.files().create(body={"name": n, "parents": [FOLDER]}, media_body=MediaFileUpload(W + "out.tgz"), fields="id").execute(num_retries=5); log("saved", n); sh(A + "emu kill", 20)

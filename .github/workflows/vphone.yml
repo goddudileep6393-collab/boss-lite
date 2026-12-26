@@ -3,9 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       api: {required: false, default: "34"}
+      nums: {required: false, default: "[1]"}
 permissions: {contents: read}
 jobs:
   run:
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        num: ${{ fromJSON(inputs.nums) }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -19,4 +25,5 @@ jobs:
       - run: python -u boss/vphone.py
         env:
           API: ${{ inputs.api }}
+          NUM: ${{ matrix.num }}
           DRIVE_LANE: ${{ secrets.DRIVE_LANE }}
