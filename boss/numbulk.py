@@ -3,7 +3,7 @@ exec(open('tr/num.py',encoding='utf-8').read().split("\nif __name__=='__main__':
 import collections, hashlib
 SIZE=50
 # 27 Dec phone test: the app reads plain numbers, years, decimals and % rightly; only these forms were read wrongly or are doubtful
-RISK=re.compile(r'[₹£$€]|\bRs\.?\s?\d|(?:రూ|रु|ரூ|ರೂ|രൂ)\.\s?\d|\b\d{1,2}:\d{2}\b|\b\d+/\d+\b|\b\d{1,2},[1-9]\d\d\b')
+RISK=re.compile(r'[₹£$€]|(?<![A-Za-z])Rs\.?\s?\d|(?:రూ|रु|ரூ|ರೂ|രൂ)\.\s?\d|(?<!\d)\d{1,2}:\d{2}(?!\d)|(?<!\d)\d+/\d+(?!\d)|(?<![\d,])\d{1,2},[1-9]\d\d(?![\d,])')
 def pending():
     R=collections.defaultdict(list); Q={}
     for x in os.listdir(O):
