@@ -69,6 +69,9 @@ def adapt():
     if os.path.exists(p):
         h = json.load(open(p, encoding="utf-8")); k = [i for i in h if i not in ['133', '146', '161', '254', '331', '403', '406b', '633', '638a', '706', '713a', '734a', '745', '752', '914', '919', '941']]
         if len(k) != len(h): json.dump(k, open(p, "w", encoding="utf-8")); say("fact hold released", len(h) - len(k))
+    # weak_run.py: its own chat names (ASKPRE) and it never starts workers (keepw does that)
+    edit(SP + "/tr/trd.py", "def ask(k,p,ok,tries=3):\n", "def ask(k,p,ok,tries=3):\n    k=os.environ.get('ASKPRE','')+k\n")
+    edit(SP + "/tr/trd.py", "if n>=MAXW: break", "if n>=MAXW or os.environ.get('ASKPRE'): break")
     edit(SP + "/startv.py", "tabs=10,", "tabs=20,")   # owner 26 Dec: 20 tabs for voices too
     edit(SP + "/tr/keepw.py", "def alive(): return ", "def alive(): return True or ")
     edit(SP + "/vp/autofix.py", "def busy(i): return ", "def busy(i): return False and ")
@@ -117,6 +120,7 @@ def jobs():
         return [("voices", [HERE + "/voice_pool.py", *todo])] + ([("check", [HERE + "/voice_check.py"])] if os.environ.get("GH_ASR") else [])
     J_ = [("workers", ["tr/keepw.py"]), ("numbers", [HERE + "/numbulk.py"]), ("moved", ["tr/swapfix.py"]), ("lastcheck", ["tr/fxfinal.py"]),
           ("repair8", ["tr/fix100.py", "vp/batch8.json", "160"]), ("facts", ["tr/facts1225c.py"])]
+    J_.append(("weak", [HERE + "/weak_run.py"]))
     if os.path.exists(SP + "/vp/batch9.json") and J(SP + "/vp/batch9.json"): J_.append(("repair9", ["tr/fix100.py", "vp/batch9.json", "100"]))
     if os.path.exists(MB + "/E/mb_builds/eduorbex_reels_v2/library/lib.db"): J_.append(("samples", ["n11/new11.py"]))
     return J_
