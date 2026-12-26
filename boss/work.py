@@ -56,6 +56,9 @@ def adapt():
     env = MB + "/env"
     open(env, "w").write(f"GITHUB_TOKEN={os.environ['GH143']}\nGITHUB_TOKEN2={os.environ['GH123']}\nGITHUB_TOKEN7={os.environ.get('GH_ASR', '')}\n")
     os.chmod(env, 0o600)
+    # live/lib/go.py reads the laptop key file by its fixed path. Same two tokens; R2 values are dummies so nothing can reach R2.
+    kf = MB + "/C/Users/goddu/.gemini/antigravity/scratch/eduorbex/.env"; os.makedirs(os.path.dirname(kf), exist_ok=True)
+    open(kf, "w").write(open(env).read() + "CF_R2_ENDPOINT=https://unused.invalid\nCF_R2_ACCESS_KEY_ID=unused\nCF_R2_SECRET_ACCESS_KEY=unused\n"); os.chmod(kf, 0o600)
     os.environ.update(MB_ENV_FILE=env, LANE="drive", PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONPATH="")
     os.makedirs(SP + "/boss_logs", exist_ok=True); os.makedirs(SP + "/asr/chk", exist_ok=True)
 
@@ -99,7 +102,7 @@ def jobs():
     return J_
 
 mark = 0; seq = 0
-SKIP = re.compile(r"(/__pycache__/|\.t$|\.lock$|\.bin$|/env$|library/lib\.db)")
+SKIP = re.compile(r"(/__pycache__/|\.t$|\.lock$|\.bin$|/\.?env$|library/lib\.db)")
 def save():
     global mark, seq
     now = time.time(); ch = []
@@ -130,6 +133,9 @@ if PLAN:
         say("real started scripts", len(real_ids()), "unfinished", [i for i in real_ids() if not alldone(i)])
         r = subprocess.run([sys.executable, "-c", "import sys;sys.path[:0]=['.','stor','vp'];import gh,vc2;print('voice checker loads')"], capture_output=True, text=True)
         say(r.stdout.strip() or (r.stderr.strip().splitlines() or ["?"])[-1][:160])
+        for i in [i for i in real_ids() if not alldone(i)][:1]:   # dry run of one unfinished script: builds everything, sends nothing
+            r = subprocess.run([sys.executable, f"zprod{i}.py", "dry"], capture_output=True, text=True, timeout=900)
+            say("dry run", i, "rc", r.returncode, "| error:", (r.stderr.strip().splitlines() or ["none"])[-1][:160] if r.returncode else "none")
     else:
         code = "exec(open('tr/num.py',encoding='utf-8').read().split(\"\\nif __name__=='__main__':\")[0]); print('numbers left',len(todo()))"
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
