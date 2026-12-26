@@ -4,7 +4,7 @@ on:
     inputs:
       id: {required: true}
       lang: {required: false, default: "te"}
-      speed: {required: false, default: "1.10"}
+      speed: {required: false, default: "1.25"}
 permissions: {contents: read}
 jobs:
   run:

@@ -3,7 +3,7 @@ import os, sys, re, json, io, tarfile, subprocess, time, glob
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); exec(open(HERE + "/drive_only.py", encoding="utf-8").read())
-import imageio_ffmpeg; FF = imageio_ffmpeg.get_ffmpeg_exe(); RID, LG = sys.argv[1], sys.argv[2]; W = "/tmp/join/"; os.makedirs(W + "c", exist_ok=True); SR = 48000; FPS = 30; SPEED = float(os.environ.get("SPEED", "1.10")); TAG = f"_{SPEED:.2f}x"
+import imageio_ffmpeg; FF = imageio_ffmpeg.get_ffmpeg_exe(); RID, LG = sys.argv[1], sys.argv[2]; W = "/tmp/join/"; os.makedirs(W + "c", exist_ok=True); SR = 48000; FPS = 30; SPEED = float(os.environ.get("SPEED", "1.25")); TAG = f"_{SPEED:.2f}x"
 D = LaneS3(); q1 = lambda q, n=1000: D._ex(D.d.files().list(q=q + " and trashed=false", orderBy="modifiedTime desc", pageSize=n, fields="files(id,name,size)"))["files"]
 FOLDER = q1("name='EDUORBEX_BOSS_WORK' and mimeType='application/vnd.google-apps.folder'")[0]["id"]
 def fetch(i, p):
