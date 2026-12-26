@@ -97,6 +97,7 @@ def adapt():
         s = open(p, encoding="utf-8").read()
         n = s.replace("for a,b in F: assert SAVED[k].count(a)==1,(k,a,SAVED[k]); SAVED[k]=SAVED[k].replace(a,b)", "for a,b in F: SAVED[k]=SAVED.get(k,'').replace(a,b)")
         n = n.replace("\nassert not [k for k,v in SAVED.items() if re.search('[A-Za-z0-9]',v)]", "\n0 and [k for k,v in SAVED.items() if re.search('[A-Za-z0-9]',v)]")
+        n = n.replace("time.time())>45*60", "time.time())>16*60").replace("ACS=['28','30','31','32','43','44']", "ACS=['28','30','31','32','43']")   # 26 Dec: a silent chat moves on after 16 min; account 44 shows no message box
         if n != s: open(p, "w", encoding="utf-8").write(n)
     edit(SP + "/startv.py", "tabs=10,", "tabs=20,")   # owner 26 Dec: 20 tabs for voices too
     edit(SP + "/tr/keepw.py", "def alive(): return ", "def alive(): return True or ")
