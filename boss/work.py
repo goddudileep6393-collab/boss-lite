@@ -134,7 +134,7 @@ def adapt():
 for a_ in range(33,43):
     try:
         for n_ in (f's2work/meta_tunnel/ua_{a_}.json',f's2work/meta_tunnel/session_{a_}.json'):
-            z_=S._ex(S.d.files().list(q=f"name='{n_}' and '{S.folder}' in parents and trashed=false",orderBy='modifiedTime desc',pageSize=1,fields='files(id,name,modifiedTime,size)'))['files']; assert z_,'no login file'
+            z_=S._ex(S.d.files().list(q=f"name='{n_}' and trashed=false",orderBy='modifiedTime desc',pageSize=1,fields='files(id,name,modifiedTime,size)'))['files']; assert z_,'no login file'
             if 'ua_' in n_: ua_=json.loads(S.d.files().get_media(fileId=z_[0]['id']).execute())['ua']
         CFGS[a_]=dict(CFGS[1],session=f's2work/meta_tunnel/session_{a_}.json',ua=ua_,dir=f's2work/ai_lane/workers/w{a_}/')
     except Exception as e_: log('account',a_,'left out:',type(e_).__name__); CFGS.pop(a_,None)
