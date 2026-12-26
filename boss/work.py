@@ -155,7 +155,7 @@ def jobs():
         say("unfinished voice scripts resumed first", len(todo))
         # the listening check needs the voice-word-check account key (secret GH_ASR); without it only voice making runs
         # 26 Dec: test of the words still blocking scripts runs first (74 short takes), then the unfinished voices
-        todo = ["tough26", "tough27"] + [i for i in todo if i not in ("tough26", "tough27")]
+        todo = ["tough28"] + [i for i in todo if i not in ("tough26", "tough27", "tough28")]
         return [("voices", [HERE + "/voice_pool.py", *todo])] + ([("check", [HERE + "/voice_check.py"])] if os.environ.get("GH_ASR") else [])
     J_ = [("workers", ["tr/keepw.py"]), ("numbers", [HERE + "/numbulk.py"]), 
           ("repair8", ["tr/fix100.py", "vp/batch8.json", "160"]), ("facts", [HERE + "/factsall.py"])]
