@@ -55,6 +55,11 @@ def adapt():
     z = S48 + "/metavoice/reel/zc3.py"; s = open(z, encoding="utf-8").read()
     s = re.sub(r"(?m)^TOK=subprocess\.run\(.*$", "TOK=''", s); s = re.sub(r"(?m)^(def gem\(model,parts\):.*)$", r"\1\n    raise RuntimeError('no Vertex on the boss')", s, count=1)
     assert "TOK=''" in s and "no Vertex" in s; open(z, "w", encoding="utf-8").write(s)
+    # 26 Dec check of all ready text: one Kannada word inside a Telugu line (script 451, line M4)
+    p = MB + "/C/Users/goddu/eduorbex_safety_1217/live/lang/out2/451_te.json"
+    if os.path.exists(p):
+        s = open(p, encoding="utf-8").read(); n = s.replace("\u0c15\u0c82\u0ca6\u0cc1", "\u0c15\u0c82\u0c26\u0c41")
+        if n != s: open(p, "w", encoding="utf-8").write(n); say("451 te line fixed")
     edit(SP + "/startv.py", "tabs=10,", "tabs=20,")   # owner 26 Dec: 20 tabs for voices too
     edit(SP + "/tr/keepw.py", "def alive(): return ", "def alive(): return True or ")
     edit(SP + "/vp/autofix.py", "def busy(i): return ", "def busy(i): return False and ")
