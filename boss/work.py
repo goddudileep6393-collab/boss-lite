@@ -92,10 +92,11 @@ def adapt():
     edit(SP + "/tr/trd.py", "def ask(k,p,ok,tries=3):\n", "def ask(k,p,ok,tries=3):\n    k=os.environ.get('ASKPRE','')+k\n")
     # 26 Dec: the reader saved only the word DONE when an answer repeated the question's last words; the full page is on file -> use it
     p = SP + "/tr/trd.py"; t = open(p, encoding="utf-8").read()
-    if "def full_(" not in t:
-        for x, y in (("def ask(k,p,ok,tries=3):\n", "def full_(t,b,ok):\n    if ok(t) or not t or len(t)>60: return t\n    f=get(b+'/page_full.txt') or ''; i=f.rfind('Show thinking')\n    s=re.split(r'\\n\\s*Ask Meta AI',f[i+13:])[0].strip() if i>0 else ''\n    return s if ok(s) else t\ndef ask(k,p,ok,tries=3):\n"),
-                     ("t=get(f'{b}{z}/answer.md')\n", "t=full_(get(f'{b}{z}/answer.md'),b+z,ok)\n"),
-                     ("t=wait(kk,a,22); note(t)\n", "t=wait(kk,a,22); note(t); t=full_(t,f's2work/ai_lane/{kk}',ok)\n")):
+    if "def full_(t,b,ok)" in t: t = t.replace("full_(", "pagefull26_("); open(p, "w", encoding="utf-8").write(t)
+    if "def pagefull26_(" not in t:
+        for x, y in (("def ask(k,p,ok,tries=3):\n", "def pagefull26_(t,b,ok):\n    if ok(t) or not t or len(t)>60: return t\n    f=get(b+'/page_full.txt') or ''; i=f.rfind('Show thinking')\n    s=re.split(r'\\n\\s*Ask Meta AI',f[i+13:])[0].strip() if i>0 else ''\n    return s if ok(s) else t\ndef ask(k,p,ok,tries=3):\n"),
+                     ("t=get(f'{b}{z}/answer.md')\n", "t=pagefull26_(get(f'{b}{z}/answer.md'),b+z,ok)\n"),
+                     ("t=wait(kk,a,22); note(t)\n", "t=wait(kk,a,22); note(t); t=pagefull26_(t,f's2work/ai_lane/{kk}',ok)\n")):
             assert t.count(x) == 1, x; t = t.replace(x, y)
         open(p, "w", encoding="utf-8").write(t)
     edit(SP + "/tr/trd.py", "if n>=MAXW: break", "if n>=MAXW or os.environ.get('ASKPRE'): break")
