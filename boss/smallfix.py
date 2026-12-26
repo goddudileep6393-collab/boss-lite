@@ -2,7 +2,7 @@
 # Uses the same programs as the others, one after the other. Resumable: each program skips what already has its result file.
 import os, sys, json, subprocess, time
 L = ("te", "hi", "ta", "kn", "ml")
-IDS = "167b 389 460 448a 448b 932a 944 975 988a 989 990b".split()
+IDS = "167b 389 460 448a 448b 932a 944 975 988a 989 990b 006b 014 023b 028 030b 036 037 025".split()
 MOOD = "615a 629 801 987b".split()
 O = os.path.expanduser("~") + "/mb/C/Users/goddu/eduorbex_safety_1217/live/lang/out2/"
 EM = os.path.expanduser("~") + "/mb/C/my video/temp/claude/s/480250230144/scratchpad/emomap/out/"
