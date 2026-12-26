@@ -14,15 +14,16 @@ def lists():
 MC = lists()
 for r, d in (json.load(open('vp/decided.json', encoding='utf-8')) if os.path.exists('vp/decided.json') else {}).items():
     for k, v in d.items():
-        if not MC.get(r, {}).get(k): MC.setdefault(r, {})[k] = v   # agreed by two checks on 25 Dec, never put in
+        if not MC.get(r, {}).get(k) or (r, k) == ('742', 'M86'): MC.setdefault(r, {})[k] = v   # agreed by two checks on 25 Dec, never put in
 s = open('tr/facts1225c.py', encoding='utf-8').read()
 def sub1(a, b):
     global s
     assert s.count(a) == 1, (s.count(a), a[:60]); s = s.replace(a, b)
 sub1("C=json.load(open(SP+'n10/set3.json',encoding='utf-8'))", "C=MC")
-s = s.replace("tr/facts_ok/", "tr/facts_ok2/").replace("'gd{rnd}_", "'gm{rnd}_").replace("'ge{rnd}_", "'gn{rnd}_")
+sub1("tr/facts3_ok/", "tr/facts_ok4/"); s = s.replace("'gd{rnd}_", "'gm{rnd}_").replace("'ge{rnd}_", "'gp{rnd}_")
 sub1("assert w!=e or 'Keralam' in e,(n,k); NE[k]=w", "\n        if w.strip()!=e.strip(): NE[k]=w")
 sub1("    todo=dict(NE); prob={}; NT={}\n", "    if not NE: open(OKD+n,'w').write('1'); return\n    todo=dict(NE); prob={}; NT={}\n")
 sub1("    log('FA END files ok'", "    for h_ in ('hold_facts','hold_facts2'):\n        p_=SP+f'vp/{h_}.json'; json.dump([i for i in json.load(open(p_)) if i not in C],open(p_,'w'))\n    subprocess.run([sys.executable,'-u',HERE_+'/numbulk.py'])\n    log('FA END files ok'")
+sub1('with TPX(60) as X', 'with TPX(110) as X')
 HERE_ = os.path.dirname(os.path.abspath(__file__))
 if __name__ == '__main__': exec(s)

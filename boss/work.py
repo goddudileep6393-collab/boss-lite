@@ -86,10 +86,18 @@ def adapt():
     p = SP + "/vp/hold_facts_tough.json"; h = json.load(open(p, encoding="utf-8")); json.dump(sorted(set(h) | set(BW)), open(p, "w", encoding="utf-8"))
     p = SP + "/vp/hold_facts_wait.json"
     if os.path.exists(p):
-        h = json.load(open(p, encoding="utf-8")); k = [i for i in h if i not in ['133', '146', '161', '254', '331', '403', '633', '734a', '745', '752', '914', '919', '941']]
+        h = json.load(open(p, encoding="utf-8")); k = [i for i in h if i not in ['133', '146', '161', '254', '331', '403', '633', '734a', '745', '752', '914', '919', '941', '531', '151a', '396', '145', '246', '622a', '176', '760', '203b', '255a', '178', '162', '266', '075a', '406b', '706', '697a', '692a', '857b', '877', '638a', '713a', '853', '848a', '773', '627b', '690b', '422', '817', '585', '788', '959', '677a', '687a', '772', '881', '974b', '548b', '417b', '969', '964', '651', '933a', '740', '873', '638b', '786a', '544b', '412', '622b', '557', '497a', '626', '890a', '879', '665b', '690a', '987a', '014', '015', '024', '063', '185a', '215', '249b', '282a', '440', '454b', '473', '477b', '742', '743', '763', '782', '002', '140', '142', '148', '158', '165', '179', '186', '240b', '242', '243', '245', '270b', '305b', '436', '444', '450', '458a', '474', '479', '481a', '495', '525b', '540b', '562', '568', '598', '730', '849', '892', '904a', '981']]
         if len(k) != len(h): json.dump(k, open(p, "w", encoding="utf-8")); say("fact hold released", len(h) - len(k))
     # weak_run.py: its own chat names (ASKPRE) and it never starts workers (keepw does that)
     edit(SP + "/tr/trd.py", "def ask(k,p,ok,tries=3):\n", "def ask(k,p,ok,tries=3):\n    k=os.environ.get('ASKPRE','')+k\n")
+    # 26 Dec: the reader saved only the word DONE when an answer repeated the question's last words; the full page is on file -> use it
+    p = SP + "/tr/trd.py"; t = open(p, encoding="utf-8").read()
+    if "def full_(" not in t:
+        for x, y in (("def ask(k,p,ok,tries=3):\n", "def full_(t,b,ok):\n    if ok(t) or not t or len(t)>60: return t\n    f=get(b+'/page_full.txt') or ''; i=f.rfind('Show thinking')\n    s=re.split(r'\\n\\s*Ask Meta AI',f[i+13:])[0].strip() if i>0 else ''\n    return s if ok(s) else t\ndef ask(k,p,ok,tries=3):\n"),
+                     ("t=get(f'{b}{z}/answer.md')\n", "t=full_(get(f'{b}{z}/answer.md'),b+z,ok)\n"),
+                     ("t=wait(kk,a,22); note(t)\n", "t=wait(kk,a,22); note(t); t=full_(t,f's2work/ai_lane/{kk}',ok)\n")):
+            assert t.count(x) == 1, x; t = t.replace(x, y)
+        open(p, "w", encoding="utf-8").write(t)
     edit(SP + "/tr/trd.py", "if n>=MAXW: break", "if n>=MAXW or os.environ.get('ASKPRE'): break")
     # 26 Dec: the voice template still patched and checked the text of one old script (025), which it then throws away; after
     # today's repairs that check failed and stopped EVERY script. The patch is now skipped quietly.
