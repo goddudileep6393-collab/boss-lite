@@ -27,4 +27,30 @@ sub1("    todo=dict(NE); prob={}; NT={}\n", "    if not NE: open(OKD+n,'w').writ
 sub1("    log('FA END files ok'", "    for h_ in ('hold_facts','hold_facts2'):\n        p_=SP+f'vp/{h_}.json'; json.dump([i for i in json.load(open(p_)) if i not in C],open(p_,'w'))\n    subprocess.run([sys.executable,'-u',HERE_+'/numbulk.py'])\n    log('FA END files ok'")
 sub1('with TPX(60) as X', 'with TPX(110) as X')
 HERE_ = os.path.dirname(os.path.abspath(__file__))
-if __name__ == '__main__': exec(s)
+def free26():   # a script leaves the fact hold as soon as every correction stands in every language it has (before: only when the whole job ended)
+    O_ = '/C/Users/goddu/eduorbex_safety_1217/live/lang/out2/'; import glob
+    base = next((p for p in ('C:/Users/goddu/eduorbex_safety_1217/live/lang/out2/', os.path.expanduser('~/mb') + O_) if os.path.isdir(p)), None); assert base
+    ok = lambda n: any(os.path.exists(f'tr/{d}/{n}') for d in ('facts_ok4', 'facts3_ok')); F = []
+    for r, d in MC.items():
+        L = [os.path.basename(f)[:-5] for f in glob.glob(base + r + '_??.json')]; good = bool(L)
+        for n in L:
+            en = json.load(open(base + n + '.json', encoding='utf-8'))['en']
+            if not ok(n) or any((v and en.get(k, '').strip() != v.strip()) or (not v and re.search(r'\bKerala\b', en.get(k, ''))) for k, v in d.items()): good = False; break
+        if good: F.append(r)
+    n = 0
+    for h in ('hold_facts', 'hold_facts2', 'hold_facts3'):
+        p = f'vp/{h}.json'
+        if not os.path.exists(p): continue
+        H = json.load(open(p)); K = [i for i in H if i not in F]
+        if len(K) != len(H): open(p + '.new', 'w').write(json.dumps(K)); os.replace(p + '.new', p); n += len(H) - len(K)
+    return F, n
+def freeloop():
+    import time
+    while True:
+        time.sleep(150)
+        try:
+            F, n = free26()
+            if n: print(time.strftime('%H:%M:%S'), 'FA released now', n, flush=True)
+        except Exception as e: print('free26', type(e).__name__, str(e)[:80], flush=True)
+if __name__ == '__main__':
+    import threading; threading.Thread(target=freeloop, daemon=True).start(); exec(s)

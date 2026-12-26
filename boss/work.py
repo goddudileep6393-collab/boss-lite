@@ -60,6 +60,10 @@ def adapt():
     if os.path.exists(p):
         s = open(p, encoding="utf-8").read(); n = s.replace("\u0c15\u0c82\u0ca6\u0cc1", "\u0c15\u0c82\u0c26\u0c41")
         if n != s: open(p, "w", encoding="utf-8").write(n); say("451 te line fixed")
+    p = MB + "/C/Users/goddu/eduorbex_safety_1217/live/lang/out2/451_te.json"   # a Kannada word inside a Telugu line (M4)
+    if os.path.exists(p):
+        s = open(p, encoding="utf-8").read(); n = s.replace("\u0c95\u0c82\u0ca6\u0cc1 \u0c30\u0c02\u0c17\u0c41\u0c32\u0c4b", "\u0c17\u0c4b\u0c27\u0c41\u0c2e \u0c30\u0c02\u0c17\u0c41\u0c32\u0c4b")
+        if n != s: open(p, "w", encoding="utf-8").write(n); say("451 te line fixed")
     p = MB + "/C/Users/goddu/eduorbex_safety_1217/live/lang/out2/877_te.json"   # English "and" left in a corrected Telugu line (M113)
     if os.path.exists(p):
         s = open(p, encoding="utf-8").read(); n = s.replace("and lignin \u0c15\u0c4a\u0c28\u0c4d\u0c28\u0c3f", "\u0c07\u0c02\u0c15\u0c3e lignin \u0c15\u0c4a\u0c28\u0c4d\u0c28\u0c3f")
