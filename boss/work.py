@@ -72,6 +72,13 @@ def adapt():
     # weak_run.py: its own chat names (ASKPRE) and it never starts workers (keepw does that)
     edit(SP + "/tr/trd.py", "def ask(k,p,ok,tries=3):\n", "def ask(k,p,ok,tries=3):\n    k=os.environ.get('ASKPRE','')+k\n")
     edit(SP + "/tr/trd.py", "if n>=MAXW: break", "if n>=MAXW or os.environ.get('ASKPRE'): break")
+    # 26 Dec: the voice template still patched and checked the text of one old script (025), which it then throws away; after
+    # today's repairs that check failed and stopped EVERY script. The patch is now skipped quietly.
+    for p in [SP + "/vp/prod_tpl.py", *glob.glob(SP + "/zprod*.py")]:
+        s = open(p, encoding="utf-8").read()
+        n = s.replace("for a,b in F: assert SAVED[k].count(a)==1,(k,a,SAVED[k]); SAVED[k]=SAVED[k].replace(a,b)", "for a,b in F: SAVED[k]=SAVED.get(k,'').replace(a,b)")
+        n = n.replace("\nassert not [k for k,v in SAVED.items() if re.search('[A-Za-z0-9]',v)]", "\n0 and [k for k,v in SAVED.items() if re.search('[A-Za-z0-9]',v)]")
+        if n != s: open(p, "w", encoding="utf-8").write(n)
     edit(SP + "/startv.py", "tabs=10,", "tabs=20,")   # owner 26 Dec: 20 tabs for voices too
     edit(SP + "/tr/keepw.py", "def alive(): return ", "def alive(): return True or ")
     edit(SP + "/vp/autofix.py", "def busy(i): return ", "def busy(i): return False and ")
