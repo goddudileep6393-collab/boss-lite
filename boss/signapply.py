@@ -45,7 +45,7 @@ def one_(i, l, ch):
         got.update({k: v for k, v in c.items() if q.get(k, ('',))[0] == 'OK'})
         if len(got) == len(ch): dump(dict(key=key, new=got), p); return got
         note = '\nAN EARLIER TRY HAD THESE FAULTS, do better:\n' + '\n'.join(f'- {k}: {c.get(k, "(missing, or a number was wrong)")} ({q.get(k, ("", ""))[1]})' for k in ch if k not in got) + '\n'
-    log(i, l, 'SA not good after 3 tries', [k for k in ch if k not in got]); return None
+    log(i, l, 'SA not good after 3 tries', [k for k in ch if k not in got]); return got
 def verdict(v):
     b = [x for x in v['old'] if x[1] is not None]; a = [x for x in v['after'] if x[1] is not None]
     if len(a) < 2 or not b: return False
@@ -53,17 +53,24 @@ def verdict(v):
     return m(a, 1) >= m(b, 1) and m(a, 0) <= m(b, 0) + 3
 def run(i, ch):
     try:
-        ls = langs(i); E = jl(O + f'{i}_{ls[0]}.json')['en']; ch = {k: v for k, v in ch.items() if k in E and v.strip() != E[k].strip()}; key = hashlib.md5(json.dumps(ch, sort_keys=True).encode()).hexdigest()[:6]
+        full = sorted(ch); ls = langs(i); E = jl(O + f'{i}_{ls[0]}.json')['en']; ch = {k: v for k, v in ch.items() if k in E and v.strip() != E[k].strip()}; key = hashlib.md5(json.dumps(ch, sort_keys=True).encode()).hexdigest()[:6]
         if not ch or AP.get(i, {}).get('key') == key: return
         with TPX(5) as x: R_ = dict(zip(ls, x.map(lambda l: one_(i, l, ch), ls)))
-        if any(R_[l] is None for l in ls): log(i, 'SA waits, a language is not good yet'); return
+        if any(R_[l] is None for l in ls): log(i, 'SA waits, a language has no answer yet'); return
+        bad = {k for k in ch if any(k not in R_[l] for l in ls)}; pos = {k: n for n, k in enumerate(E)}
+        while True:   # changed lines that stand side by side go in together or not at all
+            more = {k for k in ch if k not in bad and any(abs(pos[k] - pos[b]) == 1 for b in bad)}
+            if not more: break
+            bad |= more
+        ch = {k: v for k, v in ch.items() if k not in bad}
+        if not ch: log(i, 'SA no line is good in every language'); return
         for l in ls:
             p = O + f'{i}_{l}.json'; D = jl(p); q = OLD + f'{i}_{l}.json'
             if not os.path.exists(q): dump(D, q)
             for k in ch: D['en'][k] = ch[k]; D['tr'][k] = R_[l][k]
             D['sign'] = dict(key=key, lines=sorted(ch)); dump(D, p)
-        with ALK: AP[i] = dict(key=key, at=time.strftime('%F %T'), lines=sorted(ch)); dump(AP, APF)
-        log(i, 'SA APPLIED lines', len(ch), 'languages', len(ls))
+        with ALK: AP[i] = dict(key=key, at=time.strftime('%F %T'), lines=full, put=sorted(ch), dropped=sorted(bad)); dump(AP, APF)
+        log(i, 'SA APPLIED lines', len(ch), 'languages', len(ls), 'dropped', sorted(bad))
     except SystemExit: pass
     except Exception as e: log(i, 'SA ERROR', type(e).__name__, str(e)[:120])
 def ctl():
