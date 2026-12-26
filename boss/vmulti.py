@@ -23,7 +23,14 @@ if s == "SIGNED IN":
     for n, T in enumerate(IN["parts"][NUM], 1):
         P = dict(n=n, start=time.time()); RES["parts"].append(P)
         try:
-            x = ui_(); press(x, ["New chat"]); time.sleep(2); x = ui_(); b = boxes(x); adb("shell", "input", "tap", *mid(b[-1][1])); time.sleep(1.5)
+            press(ui_(), ["New chat"]); b = []
+            for _ in range(10):   # a slow phone shows "isn't responding" first, or the box comes later
+                time.sleep(3); x = ui_()
+                if "responding" in x: press(x, ["Wait"]); continue
+                b = boxes(x) or [(m[0], m[1]) for m in re.finditer(r'<node [^>]*text="(?:Ask Meta AI…|Reply…)"[^>]*bounds="([^"]+)"[^>]*>', x)]
+                if b: break
+            P["seen"] = [] if b else [html.unescape(z) for z in re.findall(r'(?:text|content-desc)="([^"]+)"', x)][:20]
+            adb("shell", "input", "tap", *mid(b[-1][1])); time.sleep(1.5)
             ST.setClipboard(pb.ClipData(text="Reply with exactly the text below, word for word. Do not add, remove or change anything.\n\n" + T), timeout=10); time.sleep(.8); adb("shell", "input", "keyevent", "279"); time.sleep(2)
             P["sent"] = press(ui_(), ["Send"]); same = False
             for _ in range(20):
