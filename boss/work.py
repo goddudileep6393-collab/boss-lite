@@ -65,6 +65,12 @@ def adapt():
         s = open(p, encoding="utf-8").read(); n = s.replace("and lignin \u0c15\u0c4a\u0c28\u0c4d\u0c28\u0c3f", "\u0c07\u0c02\u0c15\u0c3e lignin \u0c15\u0c4a\u0c28\u0c4d\u0c28\u0c3f")
         if n != s: open(p, "w", encoding="utf-8").write(n); say("877 te line fixed")
     # 26 Dec: every held claim of these scripts is confirmed with a source and matches the live line (checked 17 of the wait list)
+    # 26 Dec: every difficult word of these 65 scripts tested right (listening test of 26102650, same rule as release1.py)
+    TF = {'401a', '600b', '498', '901', '160', '021', '219b', '379', '466', '624', '699b', '878b', '071', '318', '143', '268', '399', '468', '910', '010a', '512b', '723b', '855', '189', '029', '212', '672a', '574', '291b', '163', '755', '844', '457', '291a', '464', '134', '180', '433', '617a', '155', '702a', '625', '840b', '103', '662', '288', '521b', '486b', '068a', '169', '359b', '664b', '502b', '863a', '082', '872', '642', '397', '645', '263', '552', '983a', '679b', '265', '962'}
+    p = SP + "/vp/hold_facts_tough.json"
+    if os.path.exists(p):
+        h = json.load(open(p, encoding="utf-8")); k = [i for i in h if i not in TF]
+        if len(k) != len(h): json.dump(k, open(p, "w", encoding="utf-8")); print("released on tested words", len(h) - len(k))
     p = SP + "/vp/hold_facts_wait.json"
     if os.path.exists(p):
         h = json.load(open(p, encoding="utf-8")); k = [i for i in h if i not in ['133', '146', '161', '254', '331', '403', '406b', '633', '638a', '706', '713a', '734a', '745', '752', '914', '919', '941']]
