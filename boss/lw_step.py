@@ -40,10 +40,17 @@ elif MODE == 'mood':
 def plan(i):'''); exec(s); go = plan
 elif MODE == 'apply':
     ARG = ['run']; sys.argv = ['x', 'run']; exec(R0('tr/fhapply.py')); jl = lambda p: json.load(open(p, encoding='utf-8'))
+    def void(n, L):   # a check made on an older text is moved away, never deleted
+        for d in L:
+            q = f'tr/{d}/{n}.json'
+            if os.path.exists(q): os.makedirs('tr/stale_bk/' + d, exist_ok=True); os.replace(q, f'tr/stale_bk/{d}/{n}.json')
     def go(n):   # same as fhapply, but a line changed since the check (approved repairs) keeps its newer text, together with its whole sentence
         try:
             f = O + n + '.json'; D = jl(f)
-            if D.get('repaired'): return
+            old = D.get('repaired') or {}
+            if old and not (old.get('by') == 'lw_step' and old.get('kept_newer', 0) > .25 * len(D['tr'])): return
+            if old:   # 27 Dec: marked by the first version of this step although its checks were made on an older text
+                D.pop('repaired'); void(n, 'fhb mn sf fx fxs fxok'.split()); open(f + '.t', 'w', encoding='utf-8').write(json.dumps(D, ensure_ascii=False, indent=0)); os.replace(f + '.t', f); log(n, 'LW mark taken back, all checks again'); return
             miss = [d for d in ('mn', 'sf') if not os.path.exists(f'tr/{d}/{n}.json')]
             if miss: log(n, 'LW check missing', miss); return
             m, z = jl(f'tr/mn/{n}.json'), jl(f'tr/sf/{n}.json'); cur = D['tr']
@@ -58,6 +65,8 @@ elif MODE == 'apply':
             for g in G:
                 if any(z['base'].get(k) != T.get(k) for k in g): off |= set(g)
             T.update({k: marks(lg, v) for k, v in z['accepted'].items()}); hp = f'tr/hand/{n}.json'; T.update({k: v for k, v in (jl(hp) if os.path.exists(hp) else {}).items() if k in T})
+            if len(ch) > .25 * len(cur): void(n, 'fhb mn sf fx fxs fxok'.split()); log(n, 'LW old check, all again', len(ch), 'of', len(cur)); return
+            if len(off) > .25 * len(cur): void(n, 'sf fx fxs fxok'.split()); log(n, 'LW old student check, again', len(off), 'of', len(cur)); return
             T = {k: (cur[k] if k in off else T[k]) for k in cur}
             bad = [k for k in T if not (T[k] or '').strip() or re.search('[\u0c3e-\u0c4c][\u0c3e-\u0c45]', T[k]) and T[k] != cur[k]]
             if bad: log(n, 'LW bad line', bad); return

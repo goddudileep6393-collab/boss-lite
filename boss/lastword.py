@@ -13,10 +13,25 @@ def step(m, N):
 def names():
     W = set(J('tr/weak.json')); return sorted(n for n in (os.path.basename(p)[:-5] for p in glob.glob(O + '*.json')) if n.count('_') == 1 and n.split('_')[0] not in W and n.split('_')[1] in ('te', 'hi', 'ta', 'kn', 'ml') and X(f"tr/scr/{n.split('_')[0]}.json"))
 rep = lambda n: bool(J(O + n + '.json').get('repaired'))
+def busy_():   # a step started by the version before this one is allowed to finish
+    for p in glob.glob('/proc/[0-9]*/cmdline'):
+        try:
+            if b'lw_step.py' in open(p, 'rb').read(): return True
+        except OSError: pass
+    return False
+def tool(p, folder, N):
+    N = [n for n in N if not X(f'tr/{folder}/{n}.json')]
+    if not N: return
+    say(folder, 'to do', len(N))
+    try: say(p, 'rc', subprocess.run([sys.executable, '-u', p, 'pilot', ','.join(N)], timeout=3600).returncode)
+    except subprocess.TimeoutExpired: say(p, 'over an hour')
+while busy_(): time.sleep(20)
 while True:
     try:
         N = names(); L = [n for n in N if not X(f'tr/fxok/{n}.json')]; say('names', len(N), 'not passed', len(L))
-        step('apply', [n for n in L if not rep(n)]); L = [n for n in L if rep(n) and X(f'tr/sf/{n}.json')]
+        step('apply', [n for n in N if not rep(n) or J(O + n + '.json')['repaired'].get('by') == 'lw_step']); M = [n for n in N if not rep(n)]
+        for p_, d_ in (('tr/fh2.py', 'fhb'), ('tr/mean.py', 'mn'), ('tr/stufix.py', 'sf')): tool(p_, d_, M)
+        step('apply', M); L = [n for n in names() if not X(f'tr/fxok/{n}.json')]; L = [n for n in L if rep(n) and X(f'tr/sf/{n}.json')]
         step('fix', [n for n in L if not X(f'tr/fx/{n}.json')])
         step('swap', [n for n in L if X(f'tr/fx/{n}.json') and not X(f'tr/fxs/{n}.json')])
         step('final', [n for n in L if X(f'tr/fxs/{n}.json')])
