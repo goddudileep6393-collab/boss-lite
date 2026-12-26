@@ -38,13 +38,32 @@ def save():
     for o in old: D.d.files().delete(fileId=o["id"]).execute()
     log("phone saved", os.path.getsize(W + "state.tgz") >> 20, "MB"); os.remove(W + "state.tgz")
 PAGE = """<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Phone</title><style>body{margin:0;background:#111;color:#eee;font:16px sans-serif;text-align:center}img{height:74vh;touch-action:none;border:1px solid #444;user-select:none}input{font-size:17px;padding:8px;width:58%}button{font-size:16px;padding:9px 12px;margin:3px}</style>
-<div style=padding:6px>Tap the picture like a phone. Tap a box in the phone first, then type below and press Send.</div><img id=s draggable=false><div><input id=t type=password autocomplete=off placeholder='type here'><button onclick=snd()>Send</button><br><label><input type=checkbox style=width:auto onchange="t.type=this.checked?'text':'password'"> show what I type</label></div>
+<form style=padding:8px onsubmit="go(event)"><b>Log in here</b><br><input id=em type=email autocomplete=off placeholder='Email or mobile number'><br><input id=pw type=password autocomplete=off placeholder='Meta password' style=margin-top:6px><br><button>Log in</button> <span id=st></span></form><div style=padding:4px>If Meta asks for a code: tap its box in the picture, type the code below the picture, press Send.</div><img id=s draggable=false><div><input id=t type=password autocomplete=off placeholder='type here'><button onclick=snd()>Send</button><br><label><input type=checkbox style=width:auto onchange="t.type=this.checked?'text':'password'"> show what I type</label></div>
 <div><button onclick="k('back')">Back</button><button onclick="k('home')">Home</button><button onclick="k('del')">Delete 1</button><button onclick="k('clear')">Clear box</button><button onclick="k('enter')">Enter</button></div><script>
-const s=document.getElementById('s'),t=document.getElementById('t');let d;const P=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b),headers:{'X-K':'__KEY__'}});
-async function loop(){try{const r=await fetch('s.jpg?'+Date.now());if(r.ok){const u=URL.createObjectURL(await r.blob());const o=s.src;s.src=u;if(o)setTimeout(()=>URL.revokeObjectURL(o),500)}}catch(e){}setTimeout(loop,500)}loop();
+async function go(e){e.preventDefault();const S=document.getElementById('st'),E=document.getElementById('em'),W=document.getElementById('pw');S.textContent='Working, about 15 seconds...';const r=await P('login',{e:E.value,p:W.value});W.value='';S.textContent=await r.text()}const s=document.getElementById('s'),t=document.getElementById('t');let d;const P=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b),headers:{'X-K':'__KEY__'}});
+async function loop(){try{const r=await fetch('s.jpg?'+Date.now());if(r.ok){const u=URL.createObjectURL(await r.blob());const o=s.src;s.src=u;if(o)setTimeout(()=>URL.revokeObjectURL(o),500)}}catch(e){}setTimeout(loop,150)}loop();
 const xy=e=>{const r=s.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};s.onpointerdown=e=>{d=xy(e);e.preventDefault()};s.onpointerup=e=>{if(d){P('touch',{a:d,b:xy(e)});d=null}};
 function snd(){P('text',{t:t.value});t.value=''}t.onkeydown=e=>{if(e.key=='Enter')snd()};function k(n){P('key',{n})}</script>"""
 KEYS = {"back": ["4"], "home": ["3"], "del": ["67"], "enter": ["66"], "paste": ["279"], "clear": ["123"] + ["67"] * 60}
+def ui_(): adb("shell", "uiautomator", "dump", "/sdcard/u.xml"); return adb("shell", "cat", "/sdcard/u.xml").decode("utf-8", "replace")
+def mid(b): v = [int(x) for x in re.findall(r"\d+", b)]; return [str((v[0] + v[2]) // 2), str((v[1] + v[3]) // 2)]
+def typ(t): adb("shell", "input", "text", "'" + t.replace("'", "'\\''").replace("%s", "%%s").replace(" ", "%s") + "'")
+def boxes(x): return [(n, re.search(r'bounds="([^"]+)"', n)[1]) for n in re.findall(r"<node [^>]+>", x) if 'class="android.widget.EditText"' in n]
+def press(x, names):
+    for w in names:
+        m = re.search(r'(?:text|content-desc)="' + w + r'"[^>]*bounds="([^"]+)"', x)
+        if m: adb("shell", "input", "tap", *mid(m[1])); return True
+    return False
+def login(e, p):   # types the two things into the app's own boxes; nothing is kept or logged
+    x = ui_()
+    if press(x, ["Get started with Meta AI"]): time.sleep(4); x = ui_()
+    b = boxes(x)
+    if not b: return "No login box on the phone now. Look at the picture."
+    adb("shell", "input", "tap", *mid(b[0][1])); time.sleep(.5); typ(e); time.sleep(.5); press(ui_(), ["Next", "Continue"])
+    for _ in range(8):
+        time.sleep(1.5); x = ui_(); q = [c for c in boxes(x) if 'password="true"' in c[0]]
+        if q: adb("shell", "input", "tap", *mid(q[0][1])); time.sleep(.5); typ(p); time.sleep(.5); press(ui_(), ["Log in", "Log In", "Next", "Continue"]); return "Done. Look at the picture."
+    return "No password box came. Look at the picture: Meta may want a code."
 class HH(BaseHTTPRequestHandler):
     def log_message(s, *a): pass
     def out(s, c, b, t="text/plain; charset=utf-8", h={}):
@@ -80,6 +99,7 @@ class HH(BaseHTTPRequestHandler):
                 t = str(b["t"])
                 if t.isascii(): adb("shell", "input", "text", "'" + t.replace("'", "'\\''").replace("%s", "%%s").replace(" ", "%s") + "'")
                 else: ST.setClipboard(pb.ClipData(text=t), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279")
+            elif p == "/login": return s.out(200, login(str(b["e"]).strip(), str(b["p"])))
             elif p == "/key": adb("shell", "input", "keyevent", *KEYS[b["n"]])
             elif p == "/rec": threading.Thread(target=rec, args=(min(int(b.get("sec", 60)), 900),), daemon=True).start()
             elif p == "/recstop": REC["on"] = False
