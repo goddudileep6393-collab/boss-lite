@@ -81,6 +81,9 @@ def adapt():
     if os.path.exists(p):
         h = json.load(open(p, encoding="utf-8")); k = [i for i in h if i not in TF]
         if len(k) != len(h): json.dump(k, open(p, "w", encoding="utf-8")); print("released on tested words", len(h) - len(k))
+    # 26 Dec: ready scripts that hold a word heard wrong or never proven wait for the word test
+    BW = ['004', '054', '069', '070', '078', '089', '108', '128', '141', '150a', '150b', '152', '250a', '250b', '252', '258', '287', '306b', '352a', '361b', '381', '413', '437', '491a', '491b', '492a', '492b', '492c', '502a', '604a', '616', '632', '644a', '650', '669b', '673', '683', '719b', '724', '738', '747', '779', '829', '887a', '890b', '906', '912', '915', '926b', '942', '979', '992']
+    p = SP + "/vp/hold_facts_tough.json"; h = json.load(open(p, encoding="utf-8")); json.dump(sorted(set(h) | set(BW)), open(p, "w", encoding="utf-8"))
     p = SP + "/vp/hold_facts_wait.json"
     if os.path.exists(p):
         h = json.load(open(p, encoding="utf-8")); k = [i for i in h if i not in ['133', '146', '161', '254', '331', '403', '406b', '633', '638a', '706', '713a', '734a', '745', '752', '914', '919', '941']]
@@ -141,10 +144,10 @@ def jobs():
         say("unfinished voice scripts resumed first", len(todo))
         # the listening check needs the voice-word-check account key (secret GH_ASR); without it only voice making runs
         # 26 Dec: test of the words still blocking scripts runs first (74 short takes), then the unfinished voices
-        todo = ["tough26"] + [i for i in todo if i != "tough26"]
+        todo = ["tough26", "tough27"] + [i for i in todo if i not in ("tough26", "tough27")]
         return [("voices", [HERE + "/voice_pool.py", *todo])] + ([("check", [HERE + "/voice_check.py"])] if os.environ.get("GH_ASR") else [])
     J_ = [("workers", ["tr/keepw.py"]), ("numbers", [HERE + "/numbulk.py"]), ("moved", ["tr/swapfix.py"]), ("lastcheck", ["tr/fxfinal.py"]),
-          ("repair8", ["tr/fix100.py", "vp/batch8.json", "160"]), ("facts", ["tr/facts1225c.py"])]
+          ("repair8", ["tr/fix100.py", "vp/batch8.json", "160"]), ("facts", [HERE + "/factsall.py"])]
     J_.append(("factcheck", [HERE + "/fcheck.py"]))
     J_.append(("weak2", [HERE + "/weak2.py"]))
     J_.append(("small", [HERE + "/smallfix.py"]))
