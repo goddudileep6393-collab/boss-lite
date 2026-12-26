@@ -15,7 +15,9 @@ def sh(c, t=60):
 fetch("vphone_app.apk", W + "app.apk"); fetch("vphone_cfg.json", W + "cfg.json"); C = json.load(open(W + "cfg.json")); PK = C["package"]; log("files here")
 S = os.environ.get("ANDROID_HOME") or "/usr/local/lib/android/sdk"; B = S + "/cmdline-tools/latest/bin/"; A = S + "/platform-tools/adb "; IMG = f"system-images;android-{C['api']};google_apis;x86_64"
 sh(f"yes | {B}sdkmanager --licenses", 90); sh(f'{B}sdkmanager "emulator" "platform-tools" "{IMG}"', 600); log("image", os.path.isdir(S + "/" + IMG.replace(";", "/")))
-sh(f'echo no | {B}avdmanager create avd -n t -k "{IMG}" -d pixel_5 --force', 90)
+os.environ["ANDROID_AVD_HOME"] = W + "avd"; os.makedirs(W + "avd", exist_ok=True)
+r = sh(f'echo no | {B}avdmanager create avd -n t -k "{IMG}" -d pixel_5 --force', 90); L = sh(f"{S}/emulator/emulator -list-avds", 30); log("phone made", "t" in L.split(), "" if "t" in L.split() else r[-250:])
+if "t" not in L.split(): sys.exit(1)
 subprocess.Popen(f"{S}/emulator/emulator -avd t -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 6144 -cores 4 -partition-size 8192 > {W}out/emu.txt 2>&1", shell=True)
 for _ in range(60):
     if sh(A + "shell getprop sys.boot_completed", 15) == "1": break
