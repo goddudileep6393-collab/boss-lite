@@ -4,6 +4,18 @@
 import os, sys, re, json, threading, time
 src = open('n10/new10.py', encoding='utf-8').read().split("\ndef script(t):")[0]
 exec(src)                                     # trd (ask), BLINDW, seen(), websure(), prompts
+# owner's rule: an account that answers "browsing limited" gets no web check for 45 minutes; the facts go to another one
+BL = {}
+_wait, _pick = wait, pick
+def wait(kk, a, lim):
+    t = _wait(kk, a, lim)
+    if t and kk.startswith('fc1_w_'):
+        if seen(t): BL.pop(a, None)
+        elif 'brows' in t.lower():
+            if a not in BL: say('web limited: account', a, '| limited now', len(BL) + 1)
+            BL[a] = time.time()
+    return t
+def pick(avoid=()): return _pick(list(avoid) + [a for a, t in list(BL.items()) if time.time() - t < 2700])
 _ask = ask
 def ask(k, p, ok, tries=3): return _ask('fc1_' + k, p, ok, tries)
 STORY = ("\n\nThese statements come from story films. What a made-up ordinary person does, says or feels, and the weather or lamp "
@@ -42,5 +54,5 @@ def one_(i):
     except Exception as e: say(i, 'ERROR', type(e).__name__, str(e)[:150])
 say('held scripts to re-check', len(held))
 S._refresh(True); threading.Thread(target=keeper, daemon=True).start()
-with _TP(40) as x: list(x.map(one_, held))
+with _TP(8) as x: list(x.map(one_, held))
 say('FCHECK END', len([i for i in held if os.path.exists(f'vp/fcheck/{i}.json')]), 'of', len(held))
