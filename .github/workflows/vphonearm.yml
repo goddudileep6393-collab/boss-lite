@@ -1,0 +1,19 @@
+name: vphonearm
+on:
+  workflow_dispatch:
+    inputs:
+      tag: {required: false, default: "13.0.0_64only-latest"}
+permissions: {contents: read}
+jobs:
+  run:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q google-api-python-client google-auth > /dev/null
+      - run: python -u boss/vphone_arm.py
+        env:
+          TAG: ${{ inputs.tag }}
+          DRIVE_LANE: ${{ secrets.DRIVE_LANE }}
