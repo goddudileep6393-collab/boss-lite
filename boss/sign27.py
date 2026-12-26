@@ -50,6 +50,9 @@ def one(r):
     f=film(r); K=list(f); h=hashlib.md5(' '.join(f.values()).encode()).hexdigest()[:6]; ver=CT['ver']
     if R.get(r,{}).get('h')==h and R[r].get('ver')==ver and R[r].get('end'): return
     old=[(v['pos'],v['retell']) for v in F0.get(r,{}).get('v',{}).values()]
+    if len(old)==2 and all((x[0] or 0)<15 and (x[1] or 0)>=8 for x in old):   # already clear: nothing is changed
+        with L2: R[r]=dict(h=h,ver=ver,old=old,after=[],jumps=[],new={},kind={},was={},left={},end=True)
+        return
     t=ask(f'sg26j_{r}_{h}',JP.replace('{film}',show(f)),lambda t:bool(t) and 'DONE' in t and 'JUMP' in t)
     J_=[m.groups() for m in re.finditer(r'(?m)^\W*JUMP\W*\|\W*'+LN+r'\W*\|\s*(.+?)\s*\|\s*(.+)$',t or '')]; said=said_(r,K,J_)
     note=''; new={}; kind={}; bad={}; got_=False; nums=set(N(' '.join(f.values())))
@@ -60,7 +63,7 @@ def one(r):
             if k in f and k not in new and v and v!=f[k].strip() and '|' not in v and len(v.split())<=len(f[k].split())+(16 if z=='A' else 9) and set(N(v))<=nums and set(N(f[k]))<=set(N(v))|set(N(' '.join(f[q] for q in K if q!=k))): c[k]=v; kind[k]=z
         if not c: break
         g={**f,**new,**c}; t=ask(f'sg{ver}c{go}_{r}_{h}',CT['CP'].replace('{film}',show(g)).replace('{ch}','\n'.join(f'{k} | {f[k].strip()} | {v}' for k,v in c.items())),lambda t:bool(t) and 'DONE' in t and 'CHECK' in t)
-        q={m[1]:(m[2].upper(),m[3]) for m in re.finditer(r'(?m)^\W*CHECK\W*\|\W*'+LN+r'\W*\|\W*(OK|BAD)\b\W*(.*)$',t or '')}
+        q={m[1]:(m[2].upper(),m[3]) for m in re.finditer(r'(?m)^\W*CHECK\W*\|\W*'+LN+r'\W*\|\W*(OK|BAD)\b[ \t|:.\-–]*(.*)$',t or '')}
         bad={k:(c[k],q.get(k,('BAD','no answer'))[1]) for k in c if q.get(k,('BAD',''))[0]!='OK'}; new.update({k:v for k,v in c.items() if k not in bad})
         if not bad: break
         note='\n\nYOUR EARLIER REPAIR HAD THESE FAULTS. Repair these places again, better, or leave them out:\n'+'\n'.join(f'- {k}: "{a}" ({b})' for k,(a,b) in bad.items())+'\nAlready accepted, do not send again: '+(', '.join(f'{k}: {v}' for k,v in new.items()) or 'none')
@@ -80,6 +83,7 @@ def safe(a):
 S._refresh(True); threading.Thread(target=keeper,daemon=True).start()
 WK_=set(json.load(open(SP+'tr/weak.json')))   # weak scripts are rewritten first, their turn comes after that
 rest=[r for r in F0 if r not in FIRST and r not in WK_]; log('SIGN to do',len(FIRST),'+',len(rest),'| weak, later',len(WK_))
+late=lambda r:sum(v['pos'] or 0 for v in F0[r]['v'].values())
 def grp(l,n):
     with TPX(n) as X: list(X.map(safe,l))
 def ctl():
@@ -89,10 +93,10 @@ while True:   # suggestions only; the instructions come from a private Drive fil
     try: c=ctl()
     except Exception as e: log('ctl',type(e).__name__); c=None
     if c and (c['ver'],c['mode'],tuple(c.get('extra',[])))!=last:
-        last=(c['ver'],c['mode'],tuple(c.get('extra',[]))); CT.clear(); CT.update(c); log('SIGN ver',*last[:2]); grp(FIRST,20); log('SIGN PILOT END',c['ver'])
+        last=(c['ver'],c['mode'],tuple(c.get('extra',[]))); CT.clear(); CT.update(c); log('SIGN ver',*last[:2]); (grp(FIRST,20),log('SIGN PILOT END',c['ver'])) if c['mode']=='pilot' else None
         if c['mode']=='all':
             for turn in range(3):
-                grp(rest+list(c.get('extra',[])),500); left_=[r for r in FIRST+rest if not (R.get(r,{}).get('end') and R[r].get('ver')==c['ver'])]; log('SIGN turn',turn,'done',len(R),'not finished',len(left_))
+                grp(sorted(rest,key=late,reverse=True)+FIRST+list(c.get('extra',[])),650); left_=[r for r in FIRST+rest if not (R.get(r,{}).get('end') and R[r].get('ver')==c['ver'])]; log('SIGN turn',turn,'done',len(R),'not finished',len(left_))
                 if not left_: break
             log('SIGN ALL END',len(R))
     time.sleep(30)

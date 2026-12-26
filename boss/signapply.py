@@ -40,7 +40,7 @@ def one_(i, l, ch):
         if c:
             film = '\n'.join(('>> ' if k in ch else '') + f'{k} | {c.get(k, got.get(k, v))}' for k, v in D['tr'].items())
             t = ask(f'sc{go}_{i}_{l}_{key}', CHK.replace('{L}', L).replace('{film}', film).replace('{ch}', '\n'.join(f'{k} | {ch[k]} | {v}' for k, v in c.items())), lambda t: bool(t) and 'DONE' in t and 'CHECK' in t)
-            q = {m[1]: (m[2].upper(), m[3]) for m in re.finditer(r'(?m)^\W*CHECK\W*\|\W*(HOOK|M\d+)\W*\|\W*(OK|BAD)\b\W*(.*)$', t or '')}
+            q = {m[1]: (m[2].upper(), m[3]) for m in re.finditer(r'(?m)^\W*CHECK\W*\|\W*(HOOK|M\d+)\W*\|\W*(OK|BAD)\b[ \t|:.\-–]*(.*)$', t or '')}
         else: q = {}
         got.update({k: v for k, v in c.items() if q.get(k, ('',))[0] == 'OK'})
         if len(got) == len(ch): dump(dict(key=key, new=got), p); return got
