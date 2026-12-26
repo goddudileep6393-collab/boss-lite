@@ -41,10 +41,12 @@ def edit(path, old, new, need=True):
     assert not need or old in s, "patch point missing in " + os.path.basename(path)
     open(path, "w", encoding="utf-8").write(s.replace(old, new))
 
+BACK = re.compile(r"""C:\\{1,2}((?:Users\\{1,2}goddu|my video)(?:\\{1,2}[^\\"'\n]+)*\\{0,2})""")
 def adapt():
     for p in glob.glob(MB + "/**/*.py", recursive=True):   # Windows paths -> the restored copy
         s = open(p, encoding="utf-8", errors="surrogateescape").read()
         n = s.replace("C:/my video", MB + "/C/my video").replace("C:/Users/goddu", MB + "/C/Users/goddu").replace("E:/mb_builds", MB + "/E/mb_builds") if MB + "/C/" not in s else s
+        n = BACK.sub(lambda m: MB + "/C/" + re.sub(r"\\+", "/", m[1]), n)   # the same paths written with backslashes
         if n != s: open(p, "w", encoding="utf-8", errors="surrogateescape").write(n)
     reel = S48 + "/metavoice/reel/pace.py"
     s = open(reel, encoding="utf-8").read()
@@ -139,7 +141,7 @@ if PLAN:
         for l in r.stderr.strip().splitlines()[-14:]: say("helper:", re.sub(r"[A-Za-z0-9_\-]{36,}", "<x>", l)[:200])
         for i in [i for i in real_ids() if not alldone(i)][:1]:   # dry run of one unfinished script: builds everything, sends nothing
             r = subprocess.run([sys.executable, f"zprod{i}.py", "dry"], capture_output=True, text=True, timeout=900)
-            say("dry run", i, "rc", r.returncode, "| error:", (r.stderr.strip().splitlines() or ["none"])[-1][:160] if r.returncode else "none")
+            say("dry run", i, "rc", r.returncode, "| error:", " / ".join(l.strip() for l in r.stderr.strip().splitlines()[-7:])[-600:] if r.returncode else "none")
     else:
         code = "exec(open('tr/num.py',encoding='utf-8').read().split(\"\\nif __name__=='__main__':\")[0]); print('numbers left',len(todo()))"
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
