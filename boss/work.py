@@ -130,6 +130,9 @@ def jobs():
             if os.path.exists(p): os.utime(p)   # keepv.py stops when the log looks old
         say("unfinished voice scripts resumed first", len(todo))
         # the listening check needs the voice-word-check account key (secret GH_ASR); without it only voice making runs
+        # 26 Dec: test of the words still blocking scripts runs first (74 short takes), then the unfinished voices
+        import shutil; shutil.copy(HERE + "/zprodtough26.py", SP + "/zprodtough26.py"); shutil.copy(HERE + "/tough26.json", SP + "/vp/tough26.json")
+        todo = ["tough26"] + [i for i in todo if i != "tough26"]
         return [("voices", [HERE + "/voice_pool.py", *todo])] + ([("check", [HERE + "/voice_check.py"])] if os.environ.get("GH_ASR") else [])
     J_ = [("workers", ["tr/keepw.py"]), ("numbers", [HERE + "/numbulk.py"]), ("moved", ["tr/swapfix.py"]), ("lastcheck", ["tr/fxfinal.py"]),
           ("repair8", ["tr/fix100.py", "vp/batch8.json", "160"]), ("facts", ["tr/facts1225c.py"])]
