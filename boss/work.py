@@ -120,7 +120,14 @@ def save():
                 try: t.add(p, arcname=os.path.relpath(p, MB))
                 except OSError: pass
         name = f"state_{time.strftime('%Y%m%d_%H%M%S')}_{LANE}.tar.gz"
-        D._ex(D.d.files().create(body={"name": name, "parents": [FOLDER]}, media_body=MediaFileUpload("/tmp/state.tgz", resumable=True), fields="id"))
+        for k in range(5):   # a failed save must never end the run (26 Dec: it did); a fresh request on every try
+            try:
+                D.d.files().create(body={"name": name, "parents": [FOLDER]}, media_body=MediaFileUpload("/tmp/state.tgz", resumable=os.path.getsize("/tmp/state.tgz") > 4_000_000), fields="id").execute(num_retries=4)
+                break
+            except Exception as e:
+                say("save retry", k + 1, type(e).__name__, str(getattr(getattr(e, "resp", None), "status", ""))); D._reset(); time.sleep(10 * (k + 1))
+        else:
+            say("save failed, will try again at the next save"); return
     mark = now - 5; say("saved changed files", len(ch))
 
 from googleapiclient.http import MediaFileUpload
@@ -169,7 +176,10 @@ while time.time() - T0 < LIMIT and P:
             if tries[n] < 3: start(n, a)
             else: del P[n]
     say("minute", int((time.time() - T0) / 60), "|", " ".join(f"{n}:{sum(1 for _ in open(SP + f'/boss_logs/{n}.log', 'rb'))}" for n in P))
-    if time.time() - last > 540: save(); last = time.time()
+    if time.time() - last > 300:
+        try: save()
+        except Exception as e: say("save error", type(e).__name__)
+        last = time.time()
     try:
         if stopped(): say("stop file seen"); break
     except Exception: pass
