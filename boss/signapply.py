@@ -87,6 +87,6 @@ while True:
         if go:
             log('SA to do', len(go), '| applied so far', len(AP))
             for i, _ in go: tries[i] = tries.get(i, 0) + 1
-            with TPX(80) as x: list(x.map(lambda a: run(*a), go))
+            with TPX(140) as x: list(x.map(lambda a: run(*a), go))
     except Exception as e: log('SA loop', type(e).__name__, str(e)[:100])
     time.sleep(60)
