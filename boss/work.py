@@ -86,7 +86,7 @@ def adapt():
     p = SP + "/vp/hold_facts_tough.json"; h = json.load(open(p, encoding="utf-8")); json.dump(sorted(set(h) | set(BW)), open(p, "w", encoding="utf-8"))
     p = SP + "/vp/hold_facts_wait.json"
     if os.path.exists(p):
-        h = json.load(open(p, encoding="utf-8")); k = [i for i in h if i not in ['133', '146', '161', '254', '331', '403', '406b', '633', '638a', '706', '713a', '734a', '745', '752', '914', '919', '941']]
+        h = json.load(open(p, encoding="utf-8")); k = [i for i in h if i not in ['133', '146', '161', '254', '331', '403', '633', '734a', '745', '752', '914', '919', '941']]
         if len(k) != len(h): json.dump(k, open(p, "w", encoding="utf-8")); say("fact hold released", len(h) - len(k))
     # weak_run.py: its own chat names (ASKPRE) and it never starts workers (keepw does that)
     edit(SP + "/tr/trd.py", "def ask(k,p,ok,tries=3):\n", "def ask(k,p,ok,tries=3):\n    k=os.environ.get('ASKPRE','')+k\n")
@@ -146,7 +146,7 @@ def jobs():
         # 26 Dec: test of the words still blocking scripts runs first (74 short takes), then the unfinished voices
         todo = ["tough26", "tough27"] + [i for i in todo if i not in ("tough26", "tough27")]
         return [("voices", [HERE + "/voice_pool.py", *todo])] + ([("check", [HERE + "/voice_check.py"])] if os.environ.get("GH_ASR") else [])
-    J_ = [("workers", ["tr/keepw.py"]), ("numbers", [HERE + "/numbulk.py"]), ("moved", ["tr/swapfix.py"]), ("lastcheck", ["tr/fxfinal.py"]),
+    J_ = [("workers", ["tr/keepw.py"]), ("numbers", [HERE + "/numbulk.py"]), 
           ("repair8", ["tr/fix100.py", "vp/batch8.json", "160"]), ("facts", [HERE + "/factsall.py"])]
     J_.append(("factcheck", [HERE + "/fcheck.py"]))
     J_.append(("weak2", [HERE + "/weak2.py"]))

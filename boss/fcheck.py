@@ -9,7 +9,7 @@ BL = {}
 _wait, _pick = wait, pick
 def wait(kk, a, lim):
     t = _wait(kk, a, lim)
-    if t and kk.startswith('fc2_d_'):
+    if t and kk.startswith('fc3_p'):
         if seen(t): BL.pop(a, None)
         elif BLINDW.search(t) or 'brows' in t.lower():
             if a not in BL: say('web limited: account', a, '| limited now', len(BL) + 1)
@@ -17,7 +17,7 @@ def wait(kk, a, lim):
     return t
 def pick(avoid=()): return _pick(list(avoid) + [a for a, t in list(BL.items()) if time.time() - t < 2700])
 _ask = ask
-def ask(k, p, ok, tries=3): return _ask('fc2_' + k, p, ok, tries)
+def ask(k, p, ok, tries=3): return _ask('fc3_' + k, p, ok, 15 if '_j_' not in k else tries)   # a limited account answers fast: up to 15 accounts per question
 STORY = ("\n\nThese statements come from story films. What a made-up ordinary person does, says or feels, and the weather or lamp "
          "in a picture, is the story and not a fact to check.")
 O_ = O
@@ -26,22 +26,29 @@ os.makedirs('vp/fcheck2', exist_ok=True)
 J_ = lambda f: json.load(open(f, encoding='utf-8'))
 D = {}
 for i, k, why in J_('vp/disputed.json'): D.setdefault(i, []).append((k, why))
-held = sorted(D, key=lambda i: len(D[i]))
-def one_(i):
-    f = f'vp/fcheck2/{i}.json'
+os.makedirs('vp/fcheck3', exist_ok=True)
+L_ = [(i, k, w) for i in sorted(D) for k, w in D[i]]
+def claim(i, k):
+    E = J_(O + f'{i}_te.json')['en']; ks = list(E); n = ks.index(k); h = LV + f'hero/bak/{i}.json'
+    q = J_(h).get('question', '') if os.path.exists(h) else ''
+    return E[k].strip() + f'  (film topic: {q[:120]}; the lines around it: "{" ".join(E[x].strip() for x in ks[max(0, n-2):n+2])[:300]}")'
+def pool(n):
+    f = f'vp/fcheck3/{n}.json'
     if os.path.exists(f): return
     try:
-        E = J_(O + f'{i}_te.json')['en']; ks = list(E); rows = [(k, w) for k, w in D[i] if k in E]
-        h = LV + f'hero/bak/{i}.json'; q = J_(h).get('question', '') if os.path.exists(h) else ''
-        C = [E[k].strip() + (f'  (the line before it: "{E[ks[ks.index(k)-1]].strip()[-160:]}")' if ks.index(k) else '') for k, w in rows]
-        R = websure(f'd_{i}', (q or 'an Indian competitive exam topic') + STORY, C)
-        out = [dict(label=k, why_held=w, state=s, text=t, sources=src_) for (k, w), (s, t, src_) in zip(rows, R)]
-        cnt = {s: sum(x['state'] == s for x in out) for s in ('OK', 'CORRECTED', 'UNCONFIRMED')}
-        json.dump(dict(id=i, facts=out, count=cnt, at=time.strftime('%F %T')), open(f + '.t', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(f + '.t', f)
-        say(i, 'lines', len(out), cnt)
+        Z = [z for z in L_[n*8:n*8+8] if z[1] in J_(O + f'{z[0]}_te.json')['en']]
+        R = websure(f'p{n}', 'several exam topics; each statement names its own film topic' + STORY, [claim(i, k) for i, k, w in Z])
+        if any(not r[2] for r in R): say('pool', n, 'some lines have no browsing answer yet'); return
+        json.dump([dict(id=i, label=k, why_held=w, state=r[0], text=r[1], sources=r[2]) for (i, k, w), r in zip(Z, R)], open(f + '.t', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(f + '.t', f)
+        say('pool', n, {s: sum(r[0] == s for r in R) for s in ('OK', 'CORRECTED', 'UNCONFIRMED')})
     except SystemExit: pass
-    except Exception as e: say(i, 'ERROR', type(e).__name__, str(e)[:150])
-say('held scripts to re-check', len(held))
+    except Exception as e: say('pool', n, 'ERROR', type(e).__name__, str(e)[:150])
+N_ = (len(L_) + 7) // 8; say('disputed lines', len(L_), 'pools', N_)
 S._refresh(True); threading.Thread(target=keeper, daemon=True).start()
-with _TP(8) as x: list(x.map(one_, held))
-say('FCHECK END', len([i for i in held if os.path.exists(f'vp/fcheck2/{i}.json')]), 'of', len(held))
+for turn in range(4):      # browsing limits lift with time: what is left is asked again
+    with _TP(N_) as x: list(x.map(pool, range(N_)))
+    left = [n for n in range(N_) if not os.path.exists(f'vp/fcheck3/{n}.json')]
+    say('turn', turn + 1, 'pools left', len(left))
+    if not left: break
+    time.sleep(1800)
+say('FCHECK END')
