@@ -161,6 +161,7 @@ def jobs():
     J_.append(("factcheck", [HERE + "/fcheck.py"]))
     J_.append(("weak2", [HERE + "/weak2.py"]))
     J_.append(("small", [HERE + "/smallfix.py"]))
+    J_.append(("applyweak", [HERE + "/applyweak.py"]))
     if os.path.exists(SP + "/vp/batch9.json") and J(SP + "/vp/batch9.json"): J_.append(("repair9", ["tr/fix100.py", "vp/batch9.json", "100"]))
     if os.path.exists(MB + "/E/mb_builds/eduorbex_reels_v2/library/lib.db"): J_.append(("samples", ["n11/new11.py"]))
     return J_

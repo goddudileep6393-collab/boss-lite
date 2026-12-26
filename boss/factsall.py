@@ -15,6 +15,7 @@ MC = lists()
 for r, d in (json.load(open('vp/decided.json', encoding='utf-8')) if os.path.exists('vp/decided.json') else {}).items():
     for k, v in d.items():
         if not MC.get(r, {}).get(k) or (r, k) == ('742', 'M86'): MC.setdefault(r, {})[k] = v   # agreed by two checks on 25 Dec, never put in
+WK_ = set(json.load(open('tr/weak.json'))) | set(json.load(open('vp/weak2/applied.json', encoding='utf-8')) if os.path.exists('vp/weak2/applied.json') else {}); MC = {r: d for r, d in MC.items() if r not in WK_}   # weak scripts get new text; applyweak.py looks after their facts
 s = open('tr/facts1225c.py', encoding='utf-8').read()
 def sub1(a, b):
     global s
