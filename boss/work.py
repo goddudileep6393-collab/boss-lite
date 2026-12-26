@@ -5,6 +5,7 @@ import os, sys, io, re, json, time, glob, signal, tarfile, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 exec(open(HERE + "/drive_only.py", encoding="utf-8").read())
 LANE = sys.argv[1]; PLAN = os.environ.get("PLAN") == "1"
+if LANE == "voice": print("VOICE HOLD (owner 26 Dec): text first, no voices now", flush=True); sys.exit(0)   # VOICE HOLD: remove to start voices again
 MB = os.environ.get("MB_ROOT", os.path.expanduser("~/mb"))
 SP = MB + "/C/my video/temp/claude/s/491876707452/scratchpad"
 S48 = MB + "/C/my video/temp/claude/s/480250230144/scratchpad"
@@ -124,6 +125,22 @@ def adapt():
         if n != s: open(p, "w", encoding="utf-8").write(n)
     edit(SP + "/startv.py", "tabs=10,", "tabs=20,")   # owner 26 Dec: 20 tabs for voices too
     edit(SP + "/tr/keepw.py", "def alive(): return ", "def alive(): return True or ")
+    # owner 26 Dec 15:50: voices and clips are stopped for now; their accounts (28 30-32 43 and 33-42) do text too. Take these lines out before voices/clips start again.
+    edit(SP + "/tr/trd.py", "ACC=[*range(1,27),27,29]", "ACC=[*range(1,44)]")
+    edit(SP + "/tr/keepw.py", "ACC=[*range(1,27),27,29]", "ACC=[*range(1,44)]")
+    edit(SP + "/tr/keepw.py", "LIM={123:20,143:6}", "LIM={123:20,143:19}")
+    edit(SP + "/tr/keepw.py", "if a not in sd: put(", "if a not in sd and a in SESS: put(")
+    edit(SP + "/tr/keepw.py", "import subprocess\n", """import subprocess
+for a_ in range(33,43):
+    try:
+        for n_ in (f's2work/meta_tunnel/ua_{a_}.json',f's2work/meta_tunnel/session_{a_}.json'):
+            z_=S._ex(S.d.files().list(q=f"name='{n_}' and '{S.folder}' in parents and trashed=false",orderBy='modifiedTime desc',pageSize=1,fields='files(id,name,modifiedTime,size)'))['files']; assert z_,'no login file'
+            if 'ua_' in n_: ua_=json.loads(S.d.files().get_media(fileId=z_[0]['id']).execute())['ua']
+        CFGS[a_]=dict(CFGS[1],session=f's2work/meta_tunnel/session_{a_}.json',ua=ua_,dir=f's2work/ai_lane/workers/w{a_}/')
+    except Exception as e_: log('account',a_,'left out:',type(e_).__name__); CFGS.pop(a_,None)
+ACC_=[x for x in range(1,44) if x in CFGS]
+""")
+    edit(SP + "/tr/keepw.py", "for a in ACC:\n                if n>=LIM", "for a in ACC_:\n                if n>=LIM")
     edit(SP + "/vp/autofix.py", "def busy(i): return ", "def busy(i): return False and ")
     for p in glob.glob(SP + "/vp/*.lock") + glob.glob(SP + "/tr/STOP*") + glob.glob(SP + "/vp/STOP*"): os.remove(p)
     env = MB + "/env"
@@ -175,12 +192,13 @@ def jobs():
     J_.append(("factcheck", [HERE + "/fcheck.py"]))
     J_.append(("weak2", [HERE + "/weak2.py"]))
     J_.append(("flow", [HERE + "/flow26.py"]))
+    J_.append(("sign", [HERE + "/sign26.py"]))
     J_.append(("small", [HERE + "/smallfix.py"]))
     J_.append(("applyweak", [HERE + "/applyweak.py"]))
     if os.path.exists(SP + "/vp/batch9.json") and J(SP + "/vp/batch9.json"): J_.append(("repair9", ["tr/fix100.py", "vp/batch9.json", "100"]))
     if os.path.exists(MB + "/E/mb_builds/eduorbex_reels_v2/library/lib.db"): J_.append(("samples", ["n11/new11.py"]))
     J_.sort(key=lambda x: x[0] not in ("workers", "flow"))
-    J_ = [(n_, a_ if n_ in ("workers", "flow", "samples") else [HERE + "/after.py", *a_]) for n_, a_ in J_]   # 26 Dec: explanation check first, all tabs
+    J_ = [(n_, a_ if n_ in ("workers", "flow", "samples") else [HERE + "/after.py", "flow.log" if n_ == "sign" else "sign.log", *a_]) for n_, a_ in J_]   # 26 Dec: explanation check first, all tabs
     return J_
 
 mark = 0; seq = 0
