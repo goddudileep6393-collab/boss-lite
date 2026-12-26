@@ -51,9 +51,10 @@ def verdict(v):
     if len(a) < 2 or not b: return False
     m = lambda z, n: sum((x[n] if x[n] is not None else 100) for x in z) / len(z)
     return m(a, 1) >= m(b, 1) and m(a, 0) <= m(b, 0) + 3
+FK = lambda v: hashlib.md5(json.dumps(v, sort_keys=True).encode()).hexdigest()[:8]
 def run(i, ch):
     try:
-        full = sorted(ch); ls = langs(i); E = jl(O + f'{i}_{ls[0]}.json')['en']; ch = {k: v for k, v in ch.items() if k in E and v.strip() != E[k].strip()}; key = hashlib.md5(json.dumps(ch, sort_keys=True).encode()).hexdigest()[:6]
+        full = sorted(ch); fk = FK(ch); ls = langs(i); E = jl(O + f'{i}_{ls[0]}.json')['en']; ch = {k: v for k, v in ch.items() if k in E and v.strip() != E[k].strip()}; key = hashlib.md5(json.dumps(ch, sort_keys=True).encode()).hexdigest()[:6]
         if not ch or AP.get(i, {}).get('key') == key: return
         with TPX(5) as x: R_ = dict(zip(ls, x.map(lambda l: one_(i, l, ch), ls)))
         if any(R_[l] is None for l in ls): log(i, 'SA waits, a language has no answer yet'); return
@@ -69,13 +70,18 @@ def run(i, ch):
             if not os.path.exists(q): dump(D, q)
             for k in ch: D['en'][k] = ch[k]; D['tr'][k] = R_[l][k]
             D['sign'] = dict(key=key, lines=sorted(ch)); dump(D, p)
-        with ALK: AP[i] = dict(key=key, at=time.strftime('%F %T'), lines=full, put=sorted(ch), dropped=sorted(bad)); dump(AP, APF)
+        with ALK: AP[i] = dict(key=key, at=time.strftime('%F %T'), lines=full, fk=fk, put=sorted(ch), dropped=sorted(bad)); dump(AP, APF)
         log(i, 'SA APPLIED lines', len(ch), 'languages', len(ls), 'dropped', sorted(bad))
     except SystemExit: pass
     except Exception as e: log(i, 'SA ERROR', type(e).__name__, str(e)[:120])
 def ctl():
     z = S._ex(S.d.files().list(q=f"name='sign_ctl.json' and '{S.folder}' in parents and trashed=false", pageSize=1, fields='files(id)'))['files']; return json.loads(S.d.files().get_media(fileId=z[0]['id']).execute()) if z else {}
-S._refresh(True); threading.Thread(target=keeper, daemon=True).start(); told = 0; tries = {}
+S._refresh(True); threading.Thread(target=keeper, daemon=True).start(); tries = {}; busy = set(); BL = threading.Lock(); POOL = TPX(160)
+def job(i, v):
+    try: run(i, v)
+    finally:
+        with BL: busy.discard(i)
+def done_(i, v): a = AP.get(i, {}); return a['fk'] == FK(v) if a.get('fk') else a.get('lines') == sorted(v)
 while True:
     try:
         c = ctl(); hand = c.get('hand', {}); skip = set(c.get('skip', []))
@@ -83,10 +89,12 @@ while True:
         good_ = {i: v['new'] for i, v in SG.items() if v.get('end') and v.get('new') and v.get('ver', 0) >= c.get('minver', 30) and i not in skip and i not in weak and i not in hand and verdict(v)}
         for i, d in c.get('dropline', {}).items():
             if i in good_: good_[i] = {k: x for k, x in good_[i].items() if k not in d}
-        go = [(i, v) for i, v in [*hand.items(), *good_.items()] if AP.get(i, {}).get('lines') != sorted(v) and tries.get(i, 0) < 3 and (c.get('apply') == 'all' or i in c.get('apply_ids', []))]
+        go = [(i, v) for i, v in [*hand.items(), *good_.items()] if not done_(i, v) and i not in busy and tries.get((i, FK(v)), 0) < 3 and (c.get('apply') == 'all' or i in c.get('apply_ids', []))]
         if go:
-            log('SA to do', len(go), '| applied so far', len(AP))
-            for i, _ in go: tries[i] = tries.get(i, 0) + 1
-            with TPX(140) as x: list(x.map(lambda a: run(*a), go))
+            log('SA to do', len(go), '| applied so far', len(AP), '| being done', len(busy))
+            for i, v in go:   # new work starts at once, it does not wait for the scripts already being done
+                tries[i, FK(v)] = tries.get((i, FK(v)), 0) + 1
+                with BL: busy.add(i)
+                POOL.submit(job, i, v)
     except Exception as e: log('SA loop', type(e).__name__, str(e)[:100])
     time.sleep(60)
