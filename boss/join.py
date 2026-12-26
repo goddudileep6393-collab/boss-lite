@@ -3,7 +3,7 @@ import os, sys, re, json, io, tarfile, subprocess, time, glob
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); exec(open(HERE + "/drive_only.py", encoding="utf-8").read())
-import imageio_ffmpeg; FF = imageio_ffmpeg.get_ffmpeg_exe(); RID, LG = sys.argv[1], sys.argv[2]; W = "/tmp/join/"; os.makedirs(W + "c", exist_ok=True); SR = 48000; FPS = 30
+import imageio_ffmpeg; FF = imageio_ffmpeg.get_ffmpeg_exe(); RID, LG = sys.argv[1], sys.argv[2]; W = "/tmp/join/"; os.makedirs(W + "c", exist_ok=True); SR = 48000; FPS = 30; SPEED = float(os.environ.get("SPEED", "1.10")); TAG = f"_{SPEED:.2f}x"
 D = LaneS3(); q1 = lambda q, n=1000: D._ex(D.d.files().list(q=q + " and trashed=false", orderBy="modifiedTime desc", pageSize=n, fields="files(id,name,size)"))["files"]
 FOLDER = q1("name='EDUORBEX_BOSS_WORK' and mimeType='application/vnd.google-apps.folder'")[0]["id"]
 def fetch(i, p):
@@ -23,12 +23,14 @@ PC = json.load(open(W + "v/list.json", encoding="utf-8")); print("pieces", len(P
 GAP = {"open": .18, "quick on": .15, "falls": .35, "firm": .38, "settles": .45, "question rises": .42}
 def piece(p):   # same steps as the approved voice joiner: pauses inside a piece about 12 %, same loudness, tiny edge fades
     f = W + "v/" + p["file"]; o = W + f"v/j_{p['n']}.mp3"; pau = float(re.search(r"\(\s*(\d+)%\)", pace(f))[1]) / 100; tight(f, o, min(pau, .12) if pau > .005 else .01)
+    if SPEED != 1:   # owner 22 Dec: the finished voice is 10% faster, same pitch
+        subprocess.run([FF, "-v", "error", "-y", "-i", o, "-af", f"atempo={SPEED}", "-b:a", "192k", o + ".f.mp3"], check=True); os.replace(o + ".f.mp3", o)
     x = load(o).copy(); e = np.convolve(np.abs(x), np.ones(480) / 480, "same"); on = np.where(e > max(e.max() * .03, 60))[0]; a, b = max(0, on[0] - int(.03 * SR)), min(len(x), on[-1] + int(.10 * SR)); x = x[a:b].copy()
     k = int(.012 * SR); x[:k] *= np.linspace(0, 1, k); x[-k * 3:] *= np.linspace(1, 0, k * 3); return x * (3300 / np.sqrt(np.mean(x[np.abs(x) > 200] ** 2)))
 with ThreadPoolExecutor(4) as x: V = list(x.map(piece, PC))
 Y, T, t = [], [], 0.0
 for n, (p, v) in enumerate(zip(PC, V)):
-    g = np.zeros(int(max(.05, GAP.get(p["end"], .3) - .13) * SR), np.float32) if n < len(PC) - 1 else np.zeros(int(.8 * SR), np.float32); Y += [v, g]; d = len(v) / SR; wt = [max(3, len(p["text"][k])) for k in p["L"]]; u = t
+    g = np.zeros(int(max(.05, GAP.get(p["end"], .3) - .13) / SPEED * SR), np.float32) if n < len(PC) - 1 else np.zeros(int(.8 * SR), np.float32); Y += [v, g]; d = len(v) / SR; wt = [max(3, len(p["text"][k])) for k in p["L"]]; u = t
     for j, k in enumerate(p["L"]):
         e = t + d * sum(wt[:j + 1]) / sum(wt); e = e if j < len(p["L"]) - 1 else t + d + len(g) / SR; T.append([k, u, e]); u = e
     t += d + len(g) / SR
@@ -52,7 +54,7 @@ def seg(j):
     if len(x) > 4000:
         f = min(len(x) // 2, int(.12 * SR)); x[:f] *= np.linspace(0, 1, f); x[-f:] *= np.linspace(1, 0, f); z = np.sqrt(np.mean(x ** 2)); x *= min(1.0, 260 / max(z, 1)); a = int(F0[j] / FPS * SR); amb[a:a + len(x)] += x[:len(amb) - a]   # scene sound about 22 dB under the voice
 with ThreadPoolExecutor(3) as x: list(x.map(seg, range(len(T))))
-open(W + "l.txt", "w").write("".join(f"file '{W}s{j:04d}.mp4'\n" for j in range(len(T)))); mix = amb.copy(); mix[:len(voice)] += voice; mix = np.clip(mix[:int(F0[-1] / FPS * SR)], -32000, 32000).astype(np.int16); mix.tofile(W + "a.raw"); out = W + f"video_{RID}_{LG}.mp4"
+open(W + "l.txt", "w").write("".join(f"file '{W}s{j:04d}.mp4'\n" for j in range(len(T)))); mix = amb.copy(); mix[:len(voice)] += voice; mix = np.clip(mix[:int(F0[-1] / FPS * SR)], -32000, 32000).astype(np.int16); mix.tofile(W + "a.raw"); out = W + f"video_{RID}_{LG}{TAG}.mp4"
 subprocess.run([FF, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", W + "l.txt", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", W + "a.raw", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart", out], check=True)
 i = subprocess.run([FF, "-i", out], capture_output=True, text=True).stderr; print("clips shown slower because the line is longer", len(slow), "| MB", round(os.path.getsize(out) / 1e6, 1), re.search(r"Duration: [\d:.]+", i)[0], flush=True)
 json.dump({"times": T, "slow": slow}, open(W + "times.json", "w"))
@@ -67,5 +69,5 @@ def send(p, name, m):
             if t == 5: raise
             D._reset(); time.sleep(10 * (t + 1))
 from googleapiclient.http import MediaFileUpload
-send(out, os.path.basename(out), "video/mp4"); send(W + "times.json", f"video_{RID}_{LG}_times.json", "application/json")
+send(out, os.path.basename(out), "video/mp4"); send(W + "times.json", f"video_{RID}_{LG}{TAG}_times.json", "application/json")
 print("JOINED", flush=True)
