@@ -17,6 +17,7 @@ while True:
         if queue: i=queue.pop(0)
         else:
             b=[x for x in pick() if x[1] not in run and fails[x[1]]<2]
+            B1=set(json.load(open('vp/batches.json'))[0]); b.sort(key=lambda x:x[1] not in B1)
             if not b: break
             i=b[0][1]
             if not make(i): fails[i]=9; continue

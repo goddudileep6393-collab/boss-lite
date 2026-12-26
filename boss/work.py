@@ -54,11 +54,11 @@ def adapt():
     edit(SP + "/vp/autofix.py", "def busy(i): return ", "def busy(i): return False and ")
     for p in glob.glob(SP + "/vp/*.lock") + glob.glob(SP + "/tr/STOP*") + glob.glob(SP + "/vp/STOP*"): os.remove(p)
     env = MB + "/env"
-    open(env, "w").write(f"GITHUB_TOKEN={os.environ['GH143']}\nGITHUB_TOKEN2={os.environ['GH123']}\nGITHUB_TOKEN7={os.environ.get('GH_ASR', '')}\n")
+    open(env, "w").write(f"GITHUB_TOKEN={os.environ['GH143']}\nGITHUB_TOKEN2={os.environ['GH123']}\nGITHUB_TOKEN7={os.environ.get('GH_ASR', '')}\nCF_R2_ENDPOINT=https://unused.invalid\nCF_R2_ACCESS_KEY_ID=unused\nCF_R2_SECRET_ACCESS_KEY=unused\n")
     os.chmod(env, 0o600)
     # live/lib/go.py reads the laptop key file by its fixed path. Same two tokens; R2 values are dummies so nothing can reach R2.
     kf = MB + "/C/Users/goddu/.gemini/antigravity/scratch/eduorbex/.env"; os.makedirs(os.path.dirname(kf), exist_ok=True)
-    open(kf, "w").write(open(env).read() + "CF_R2_ENDPOINT=https://unused.invalid\nCF_R2_ACCESS_KEY_ID=unused\nCF_R2_SECRET_ACCESS_KEY=unused\n"); os.chmod(kf, 0o600)
+    open(kf, "w").write(open(env).read()); os.chmod(kf, 0o600)
     os.environ.update(MB_ENV_FILE=env, LANE="drive", PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONPATH="")
     os.makedirs(SP + "/boss_logs", exist_ok=True); os.makedirs(SP + "/asr/chk", exist_ok=True)
 
