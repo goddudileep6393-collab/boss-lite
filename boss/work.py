@@ -133,6 +133,10 @@ if PLAN:
         say("real started scripts", len(real_ids()), "unfinished", [i for i in real_ids() if not alldone(i)])
         r = subprocess.run([sys.executable, "-c", "import sys;sys.path[:0]=['.','stor','vp'];import gh,vc2;print('voice checker loads')"], capture_output=True, text=True)
         say(r.stdout.strip() or (r.stderr.strip().splitlines() or ["?"])[-1][:160])
+        code = ("exec(open('" + MB + "/C/Users/goddu/eduorbex_safety_1217/live/lib/b2r.py',encoding='utf-8').read()"
+                ".replace('except Exception as e: err=e; time.sleep(6)','except Exception as e: import traceback; traceback.print_exc(limit=-4); break'))")
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=600)
+        for l in r.stderr.strip().splitlines()[-14:]: say("helper:", re.sub(r"[A-Za-z0-9_\-]{36,}", "<x>", l)[:200])
         for i in [i for i in real_ids() if not alldone(i)][:1]:   # dry run of one unfinished script: builds everything, sends nothing
             r = subprocess.run([sys.executable, f"zprod{i}.py", "dry"], capture_output=True, text=True, timeout=900)
             say("dry run", i, "rc", r.returncode, "| error:", (r.stderr.strip().splitlines() or ["none"])[-1][:160] if r.returncode else "none")
