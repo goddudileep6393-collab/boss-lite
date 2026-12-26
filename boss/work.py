@@ -190,14 +190,13 @@ def jobs():
     J_ = [("workers", ["tr/keepw.py"]), ("numbers", [HERE + "/numbulk.py"]), 
           ("repair8", ["tr/fix100.py", "vp/batch8.json", "160"]), ("facts", [HERE + "/factsall.py"])]
     J_.append(("factcheck", [HERE + "/fcheck.py"]))
-    J_.append(("weak2", [HERE + "/weak2.py"]))
+    # weak2 (whole rewrites) stopped 27 Dec: they lost the story; weak27.py makes small repairs instead
     J_.append(("flow", [HERE + "/flow26.py"]))
     J_.append(("sign", [HERE + "/sign27.py"]))
     J_.append(("depth", [HERE + "/depth.py"]))
     J_.append(("lab", [HERE + "/lab.py"]))
     J_.append(("signapply", [HERE + "/signapply.py"]))
     J_.append(("small", [HERE + "/smallfix.py"]))
-    J_.append(("applyweak", [HERE + "/applyweak.py"]))
     if os.path.exists(SP + "/vp/batch9.json") and J(SP + "/vp/batch9.json"): J_.append(("repair9", ["tr/fix100.py", "vp/batch9.json", "100"]))
     if os.path.exists(MB + "/E/mb_builds/eduorbex_reels_v2/library/lib.db"): J_.append(("samples", ["n11/new11.py"]))
     J_.sort(key=lambda x: x[0] not in ("workers", "flow"))
