@@ -76,16 +76,18 @@ def main():
     for f in glob.glob(LIVEO + '*_te.json'):
         try: VOC |= set(re.findall(r'\b[a-z]{3,}\b', ' '.join(jl(f)['en'].values())))
         except Exception: pass
+    NT = set(jl('vp/notouch26.json'))
     os.environ['ASKPRE'] = 'aw1_'   # new chat names: the old translation answers must not be reused
     S._refresh(True); threading.Thread(target=keeper, daemon=True).start(); O = STG; told = set(); ch = None; t0 = time.time()
     while time.time() - t0 < 3.6 * 3600:
         RES_ = jl('vp/weak2/result2.json') if os.path.exists('vp/weak2/result2.json') else {}; weak = set(jl('tr/weak.json')); go = []
         for i, v in RES_.items():
-            if 'passed' not in v or i not in weak: continue
+            if 'passed' not in v or i in AP or (i not in weak and i in NT): continue
             why = '' if i in READ else guard(i, jl(LIVEO + f'{i}_te.json')['en'], best_(v)['en'], MCk.get(i, {}))
             if why:
                 if i not in told: told.add(i); log(i, 'WAITS FOR READING:', why)
             else: go.append(i)
+        go.sort(key=lambda i: i not in weak); go = [i for i in go if i in weak] or go[:16]   # weak scripts first; then rewrites of other scripts below 8 that have no voice, clips or fact correction
         if go: log('to apply', len(go), go); 
         with TPX(16) as x: list(x.map(trans, go))
         left = [i for i, v in AP.items() if not v['checked']]

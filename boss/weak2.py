@@ -60,12 +60,13 @@ def improve(i, rnd, E, rs):
         return not dig(' '.join(g_.values())) - dig(' '.join(E.values()))
     t = ask(f'{"w3l" if light else "w2"}_{rnd}_{i}' if light or rnd == 1 else f'w3f_{rnd}_{i}', p, ok, 4)
     return {**E, **{k: v + ' ' for k, v in get_(t).items()}} if ok(t) else None
+WKS26 = set(j_('tr/weak.json'))
 def full_(i):
     try:
         with RLK: Z = RES.setdefault(i, {'rounds': {}})
         E0 = j_(O + f'{i}_te.json')['en']; best = (E0, j_(f'tr/scr/{i}.json')['readers'])
         val = lambda rs: (min(r['score'] for r in rs), sum(r['score'] for r in rs), -sum(len(r['problems']) for r in rs))
-        for rnd in (1, 2, 3, 4):
+        for rnd in ((1, 2, 3, 4, 8, 9, 10, 11) if i in WKS26 else (1, 2, 3, 4)):   # weak scripts get 8 tries
             z = Z['rounds'].get(str(rnd))
             if not z:
                 new = improve(i, rnd, *best)
@@ -126,12 +127,12 @@ work_ = sorted(weakset, key=lambda i: -low(i)) + lows
 note_('weak', len(weakset), 'others below 8', len(lows))
 S._refresh(True); threading.Thread(target=keeper, daemon=True).start()
 for pass_ in range(1, 9):   # a script stopped by a Drive refusal or an unusable answer is tried again
-    todo_ = [i for i in work_ if 'passed' not in RES.get(i, {}) and len([r for r in RES.get(i, {}).get('rounds', {}) if int(r) < 5]) < 4]
+    todo_ = [i for i in work_ if 'passed' not in RES.get(i, {}) and len([r for r in RES.get(i, {}).get('rounds', {}) if int(r) not in (5, 6, 7)]) < (8 if i in WKS26 else 4)]
     if not VOC26:
         for f_ in glob.glob(O + '*_te.json'):
             try: VOC26 |= set(re.findall(r'\b[a-z]{3,}\b', ' '.join(j_(f_)['en'].values())))
             except Exception: pass
-    WK26 = set(j_('tr/weak.json')); fix_ = [i for i, v in RES.items() if i in WK26 and 'passed' in v and i not in READ26 and '7' not in v['rounds'] and any(diff26(j_(O + f'{i}_te.json')['en'], v['rounds'][str(v['passed'])]['en']))]
+    WK26 = set(j_('tr/weak.json')); NT26 = set(j_('vp/notouch26.json')); fix_ = [i for i, v in RES.items() if (i in WK26 or i not in NT26) and 'passed' in v and i not in READ26 and '7' not in v['rounds'] and any(diff26(j_(O + f'{i}_te.json')['en'], v['rounds'][str(v['passed'])]['en']))]
     rx_ = TPX(60); rf_ = [rx_.submit(restore26, i) for i in fix_]; note_('facts to put back', len(fix_), fix_[:40])
     if not todo_ and not fix_: break
     note_('pass', pass_, 'to do', len(todo_))
