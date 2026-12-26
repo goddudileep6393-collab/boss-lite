@@ -51,6 +51,10 @@ def adapt():
     reel = S48 + "/metavoice/reel/pace.py"
     s = open(reel, encoding="utf-8").read()
     open(reel, "w", encoding="utf-8").write(re.sub(r"(?m)^FF=.*$", "FF=__import__('imageio_ffmpeg').get_ffmpeg_exe()", s))
+    # zc3.py asks gcloud for a Vertex token when loaded; voice making does not use it (free check since 24 Dec). On the boss: no Vertex at all.
+    z = S48 + "/metavoice/reel/zc3.py"; s = open(z, encoding="utf-8").read()
+    s = re.sub(r"(?m)^TOK=subprocess\.run\(.*$", "TOK=''", s); s = re.sub(r"(?m)^(def gem\(model,parts\):.*)$", r"\1\n    raise RuntimeError('no Vertex on the boss')", s, count=1)
+    assert "TOK=''" in s and "no Vertex" in s; open(z, "w", encoding="utf-8").write(s)
     edit(SP + "/startv.py", "tabs=10,", "tabs=20,")   # owner 26 Dec: 20 tabs for voices too
     edit(SP + "/tr/keepw.py", "def alive(): return ", "def alive(): return True or ")
     edit(SP + "/vp/autofix.py", "def busy(i): return ", "def busy(i): return False and ")
