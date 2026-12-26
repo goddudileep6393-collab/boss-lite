@@ -3,9 +3,15 @@ import os, sys, json, time, subprocess, re, io, secrets, threading, hmac, base64
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 HERE = os.path.dirname(os.path.abspath(__file__)); src = open(HERE + "/vphone.py", encoding="utf-8").read()
-exec(src[:src.index('r = sh(A + f"install -g')].replace('-partition-size 8192', '-partition-size 8192 -grpc 8554').replace('-memory 6144', '-memory 8192'))   # same phone start as the tests
+code = src[:src.index('r = sh(A + f"install -g')].replace('-partition-size 8192', '-partition-size 8192 -grpc 8554').replace('-memory 6144', '-memory 8192')
+code = code.replace('subprocess.Popen(f"{S}/emulator', """OLD_ = q1(f"name='vphone_state_1.tgz' and '{FOLDER}' in parents")
+if OLD_:   # the saved, signed-in phone
+    fetch("vphone_state_1.tgz", W + "state.tgz"); sh(f"rm -rf {W}avd; cd {W} && tar xzf state.tgz && rm state.tgz; find {W}avd -name '*.lock' -delete", 600); log("saved phone put back", os.path.isdir(W + "avd/t.avd"))
+subprocess.Popen(f"{S}/emulator""", 1)
+exec(code)
 from PIL import Image
-r = sh(A + f"install -g {W}app.apk", 400); log("install", "Success" in r)
+HAVE = PK in sh(A + f"shell pm list packages {PK}"); r = "Success" if HAVE else sh(A + f"install -g {W}app.apk", 400); log("app already there", HAVE, "install", "Success" in r)
+[sh(A + "shell input keyevent 24") for _ in range(16)]   # volume up
 sh(A + "shell settings put system screen_off_timeout 2147483647"); sh(A + "shell svc power stayon true"); sh(A + "logcat -G 64K")
 sys.path.insert(0, W + "pb"); os.makedirs(W + "pb", exist_ok=True); PR = S + "/emulator/lib/"
 log("control parts", sh(f"python -m grpc_tools.protoc -I{PR} --python_out={W}pb --grpc_python_out={W}pb {PR}emulator_controller.proto", 60)[-200:] or "ok")
