@@ -4,6 +4,7 @@ on:
     inputs:
       id: {required: true}
       lang: {required: false, default: "te"}
+      speed: {required: false, default: "1.10"}
 permissions: {contents: read}
 jobs:
   run:
@@ -18,4 +19,5 @@ jobs:
         env:
           JID: ${{ inputs.id }}
           JLG: ${{ inputs.lang }}
+          SPEED: ${{ inputs.speed }}
           DRIVE_LANE: ${{ secrets.DRIVE_LANE }}
