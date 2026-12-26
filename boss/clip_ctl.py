@@ -71,7 +71,7 @@ while time.time()-T0<LIMIT:
         elif time.time()-j['t']>75*60: j['st']='new'; j['try']+=1; log('no answer from a worker, sent again')
     if time.time()-lastr>90:
         lastr=time.time(); runs=[x['display_title'] for st in('in_progress','queued') for x in gh.g(f'/actions/runs?status={st}&per_page=100')['workflow_runs']]; cl={m[1] for x in runs if (m:=re.search(r'/w(3[3-9]|4[0-2])_',x))}
-    left=[q for q in ORDER if J[q]['st']=='new']; left=left if time.time()-T0<LIMIT-1500 else []   # the last 25 minutes only collect
+    left=[q for q in ORDER if J[q]['st']=='new']; left=left if time.time()-T0<LIMIT-300 else []   # the last 5 minutes only collect; the next run collects the rest
     left=left[:400]; wn=collections.Counter(J[q]['a'] for q in ORDER if J[q]['st']=='wait'); free=[a for a in ACS if a in UA and Z['off'].get(a,0)<time.time()]
     for a in sorted(free,key=lambda a:(a not in cl,wn[a])):   # start workers and give each at most PER open clips
         if not left: break
