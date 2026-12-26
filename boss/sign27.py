@@ -94,6 +94,8 @@ while True:   # suggestions only; the instructions come from a private Drive fil
     except Exception as e: log('ctl',type(e).__name__); c=None
     if c and (c['ver'],c['mode'],tuple(c.get('extra',[])))!=last:
         last=(c['ver'],c['mode'],tuple(c.get('extra',[]))); CT.clear(); CT.update(c); log('SIGN ver',*last[:2]); (grp(FIRST,20),log('SIGN PILOT END',c['ver'])) if c['mode']=='pilot' else None
+        if c['mode']=='extra':   # only the scripts named in 'extra' (the weak ones), nothing else is asked again
+            w_=[r for r in c.get('extra',[]) if r in F0 and r in WK_]; log('SIGN EXTRA to do',len(w_)); grp(w_,80); log('SIGN EXTRA END',sum(bool(R.get(r,{}).get('end')) for r in w_),'of',len(w_))
         if c['mode']=='all':
             for turn in range(3):
                 grp(sorted(rest,key=late,reverse=True)+FIRST+list(c.get('extra',[])),650); left_=[r for r in FIRST+rest if not (R.get(r,{}).get('end') and R[r].get('ver')==c['ver'])]; log('SIGN turn',turn,'done',len(R),'not finished',len(left_))
