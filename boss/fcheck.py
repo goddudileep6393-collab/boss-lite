@@ -9,50 +9,39 @@ BL = {}
 _wait, _pick = wait, pick
 def wait(kk, a, lim):
     t = _wait(kk, a, lim)
-    if t and kk.startswith('fc1_w_'):
+    if t and kk.startswith('fc2_d_'):
         if seen(t): BL.pop(a, None)
-        elif 'brows' in t.lower():
+        elif BLINDW.search(t) or 'brows' in t.lower():
             if a not in BL: say('web limited: account', a, '| limited now', len(BL) + 1)
             BL[a] = time.time()
     return t
 def pick(avoid=()): return _pick(list(avoid) + [a for a, t in list(BL.items()) if time.time() - t < 2700])
 _ask = ask
-def ask(k, p, ok, tries=3): return _ask('fc1_' + k, p, ok, tries)
+def ask(k, p, ok, tries=3): return _ask('fc2_' + k, p, ok, tries)
 STORY = ("\n\nThese statements come from story films. What a made-up ordinary person does, says or feels, and the weather or lamp "
          "in a picture, is the story and not a fact to check.")
 O_ = O
-def sentences(E):
-    g, c = [], []
-    for k in E:
-        c.append(k)
-        if re.search(r"[.?!…][\"”’')]*\s*$", E[k]): g.append(c); c = []
-    return g + ([c] if c else [])
-PICK = ("TEXT ONLY, no image or video.\nBelow are the numbered sentences of an explainer film for exam students. List the numbers of the sentences "
-        "that state something about the real world that could be true or false (a name, number, date, place, law, science, history, how something works). "
-        "Leave out pure story: what a made-up person does or feels, scene painting, questions.\nAnswer with one line only:  FACTS: 1, 2, 3\nThen the word DONE.\n\n{rows}")
-os.makedirs('vp/fcheck', exist_ok=True)
-J_ = lambda f: json.load(open(f, encoding='utf-8')) if os.path.exists(f) else []
-held = sorted(set().union(*[set(J_(f'vp/{n}.json')) for n in ('hold_facts', 'hold_facts2', 'hold_facts3', 'hold_facts_wait')]))
-W_ = set(J_('tr/weak.json'))
-held = [i for i in held if i not in W_ and os.path.exists(O + f'{i}_te.json')]   # weak ones are rewritten first
+# 26 Dec: ONLY the disputed lines (vp/disputed.json), not every sentence of every held script
+os.makedirs('vp/fcheck2', exist_ok=True)
+J_ = lambda f: json.load(open(f, encoding='utf-8'))
+D = {}
+for i, k, why in J_('vp/disputed.json'): D.setdefault(i, []).append((k, why))
+held = sorted(D, key=lambda i: len(D[i]))
 def one_(i):
-    f = f'vp/fcheck/{i}.json'
+    f = f'vp/fcheck2/{i}.json'
     if os.path.exists(f): return
     try:
-        E = J_(O + f'{i}_te.json')['en']; G = sentences(E); S_ = [' '.join(E[k].strip() for k in g) for g in G]
+        E = J_(O + f'{i}_te.json')['en']; ks = list(E); rows = [(k, w) for k, w in D[i] if k in E]
         h = LV + f'hero/bak/{i}.json'; q = J_(h).get('question', '') if os.path.exists(h) else ''
-        a = ask(f'pick_{i}', PICK.replace('{rows}', '\n'.join(f'{n+1}. {s}' for n, s in enumerate(S_))), lambda x: DN(x) and re.search(r'FACTS\W*\d', x))
-        idx = sorted({int(x) - 1 for x in re.findall(r'\d+', re.search(r'FACTS\W*([\d,\s\-]+)', a)[1]) if 0 < int(x) <= len(S_)}) if a else []
-        if not idx: say(i, 'no list of facts'); return
-        C = [S_[n] + (f'  (the sentence before it: "{S_[n-1][-160:]}")' if n else '') for n in idx]
-        R = websure(f'w_{i}', (q or 'an Indian competitive exam topic') + STORY, C)
-        out = [dict(labels=G[n], state=s, text=t, sources=src_) for n, (s, t, src_) in zip(idx, R)]
+        C = [E[k].strip() + (f'  (the line before it: "{E[ks[ks.index(k)-1]].strip()[-160:]}")' if ks.index(k) else '') for k, w in rows]
+        R = websure(f'd_{i}', (q or 'an Indian competitive exam topic') + STORY, C)
+        out = [dict(label=k, why_held=w, state=s, text=t, sources=src_) for (k, w), (s, t, src_) in zip(rows, R)]
         cnt = {s: sum(x['state'] == s for x in out) for s in ('OK', 'CORRECTED', 'UNCONFIRMED')}
         json.dump(dict(id=i, facts=out, count=cnt, at=time.strftime('%F %T')), open(f + '.t', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(f + '.t', f)
-        say(i, 'facts', len(out), cnt)
+        say(i, 'lines', len(out), cnt)
     except SystemExit: pass
     except Exception as e: say(i, 'ERROR', type(e).__name__, str(e)[:150])
 say('held scripts to re-check', len(held))
 S._refresh(True); threading.Thread(target=keeper, daemon=True).start()
 with _TP(8) as x: list(x.map(one_, held))
-say('FCHECK END', len([i for i in held if os.path.exists(f'vp/fcheck/{i}.json')]), 'of', len(held))
+say('FCHECK END', len([i for i in held if os.path.exists(f'vp/fcheck2/{i}.json')]), 'of', len(held))
