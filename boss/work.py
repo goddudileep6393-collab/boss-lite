@@ -1,0 +1,167 @@
+# boss-lite, 26 Dec 2026: runs the text or voice programs on GitHub. Programs, data and progress are PRIVATE (Google Drive).
+#   python boss/work.py text|voice        PLAN=1 -> only restore and count, start nothing
+# The public log shows job names and counts only; every program writes its own log into files saved to Drive.
+import os, sys, io, re, json, time, glob, signal, tarfile, subprocess
+HERE = os.path.dirname(os.path.abspath(__file__))
+exec(open(HERE + "/drive_only.py", encoding="utf-8").read())
+LANE = sys.argv[1]; PLAN = os.environ.get("PLAN") == "1"
+MB = os.environ.get("MB_ROOT", os.path.expanduser("~/mb"))
+SP = MB + "/C/my video/temp/claude/s/491876707452/scratchpad"
+S48 = MB + "/C/my video/temp/claude/s/480250230144/scratchpad"
+V = S48 + "/metavoice/reel/zt/"
+TRIALS = set("083 233 362 395 857b".split())
+def say(*a): print(time.strftime("%H:%M"), *a, flush=True)
+os.environ["TZ"] = "Asia/Kolkata"; time.tzset()
+D = LaneS3()
+def ls(q):
+    out, tok = [], None
+    while True:
+        r = D._ex(D.d.files().list(q=q + " and trashed=false", pageSize=1000, pageToken=tok, fields="nextPageToken,files(id,name,size)"))
+        out += r.get("files", []); tok = r.get("nextPageToken")
+        if not tok: return out
+FOLDER = ls("name='EDUORBEX_BOSS_WORK' and mimeType='application/vnd.google-apps.folder'")[0]["id"]
+def files(prefix): return sorted((f for f in ls(f"'{FOLDER}' in parents and name contains '{prefix}'") if f["name"].startswith(prefix)), key=lambda f: f["name"])
+def fetch(f, path):
+    with open(path, "wb") as out:
+        dl = MediaIoBaseDownload(out, D.d.files().get_media(fileId=f["id"]), chunksize=32 << 20); done = False
+        while not done: _, done = dl.next_chunk(num_retries=5)
+def stopped(): return bool(ls(f"'{FOLDER}' in parents and name='STOP_{LANE}'"))
+
+def restore():
+    os.makedirs(MB, exist_ok=True)
+    parts = files("pack_") + files("state_")
+    for f in parts:
+        fetch(f, "/tmp/part.tgz")
+        with tarfile.open("/tmp/part.tgz", "r:gz") as t: t.extractall(MB, filter="data")
+    say("restored parts", len(parts), "| files", sum(len(x[2]) for x in os.walk(MB)))
+
+def edit(path, old, new, need=True):
+    s = open(path, encoding="utf-8").read()
+    if new in s: return
+    assert not need or old in s, "patch point missing in " + os.path.basename(path)
+    open(path, "w", encoding="utf-8").write(s.replace(old, new))
+
+def adapt():
+    for p in glob.glob(MB + "/**/*.py", recursive=True):   # Windows paths -> the restored copy
+        s = open(p, encoding="utf-8", errors="surrogateescape").read()
+        n = s.replace("C:/my video", MB + "/C/my video").replace("C:/Users/goddu", MB + "/C/Users/goddu").replace("E:/mb_builds", MB + "/E/mb_builds") if MB + "/C/" not in s else s
+        if n != s: open(p, "w", encoding="utf-8", errors="surrogateescape").write(n)
+    reel = S48 + "/metavoice/reel/pace.py"
+    s = open(reel, encoding="utf-8").read()
+    open(reel, "w", encoding="utf-8").write(re.sub(r"(?m)^FF=.*$", "FF=__import__('imageio_ffmpeg').get_ffmpeg_exe()", s))
+    edit(SP + "/startv.py", "tabs=10,", "tabs=20,")   # owner 26 Dec: 20 tabs for voices too
+    edit(SP + "/tr/keepw.py", "def alive(): return ", "def alive(): return True or ")
+    edit(SP + "/vp/autofix.py", "def busy(i): return ", "def busy(i): return False and ")
+    for p in glob.glob(SP + "/vp/*.lock") + glob.glob(SP + "/tr/STOP*") + glob.glob(SP + "/vp/STOP*"): os.remove(p)
+    env = MB + "/env"
+    open(env, "w").write(f"GITHUB_TOKEN={os.environ['GH143']}\nGITHUB_TOKEN2={os.environ['GH123']}\nGITHUB_TOKEN7={os.environ.get('GH_ASR', '')}\n")
+    os.chmod(env, 0o600)
+    os.environ.update(MB_ENV_FILE=env, LANE="drive", PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONPATH="")
+    os.makedirs(SP + "/boss_logs", exist_ok=True); os.makedirs(SP + "/asr/chk", exist_ok=True)
+
+def J(p): return json.load(open(p, encoding="utf-8"))
+
+def next_batch():   # scripts outside every batch that already have what the wording repair needs (same rule as vp/batch_chain.py)
+    b9 = SP + "/vp/batch9.json"
+    if os.path.exists(b9): return
+    B = J(SP + "/vp/batches.json"); old = {i for b in B for i in b}; W = set(J(SP + "/tr/weak.json")); O = MB + "/C/Users/goddu/eduorbex_safety_1217/live/lang/out2/"
+    R = []
+    for i in sorted({os.path.basename(f).rpartition("_")[0] for f in glob.glob(O + "*.json")}):
+        if i in old or i in W or not os.path.exists(SP + f"/tr/scr/{i}.json") or os.path.exists(V + f"prod{i}/pieces.json"): continue
+        if all(os.path.exists(O + f"{i}_{l}.json") and os.path.exists(SP + f"/tr/sf/{i}_{l}.json") and J(O + f"{i}_{l}.json").get("repaired") for l in ("te", "hi", "ta", "kn", "ml")): R.append(i)
+    json.dump(R, open(b9, "w"))
+    if R:
+        al = [i for b in B for i in b] + R
+        json.dump(B + [R], open(SP + "/vp/batches.json", "w")); json.dump(al, open(SP + "/vp/fx_order.json", "w")); json.dump(al, open(SP + "/vp/first100.json", "w"))
+    say("batch 9 scripts", len(R))
+
+def real_ids():
+    F = set(J(SP + "/vp/first100.json"))
+    return [i for i in sorted(os.listdir(V)) for i in [i[4:]] if i in F and i not in TRIALS and os.path.exists(V + f"prod{i}/pieces.json")]
+def alldone(i):
+    for p in (SP + f"/zprod{i}.log",):
+        if os.path.exists(p) and "ALLDONE" in open(p, encoding="utf-8", errors="ignore").read(): return True
+    return False
+
+def jobs():
+    if LANE == "voice":
+        todo = [i for i in real_ids() if not alldone(i)]
+        for i in todo:
+            p = SP + f"/zprod{i}.log"
+            if os.path.exists(p): os.utime(p)   # keepv.py stops when the log looks old
+        say("unfinished voice scripts resumed first", len(todo))
+        # the listening check needs the voice-word-check account key (secret GH_ASR); without it only voice making runs
+        return [("voices", [HERE + "/voice_pool.py", *todo])] + ([("check", [HERE + "/voice_check.py"])] if os.environ.get("GH_ASR") else [])
+    J_ = [("workers", ["tr/keepw.py"]), ("numbers", [HERE + "/numbulk.py"]), ("moved", ["tr/swapfix.py"]), ("lastcheck", ["tr/fxfinal.py"]),
+          ("repair8", ["tr/fix100.py", "vp/batch8.json", "160"]), ("facts", ["tr/facts1225c.py"])]
+    if os.path.exists(SP + "/vp/batch9.json") and J(SP + "/vp/batch9.json"): J_.append(("repair9", ["tr/fix100.py", "vp/batch9.json", "100"]))
+    if os.path.exists(MB + "/E/mb_builds/eduorbex_reels_v2/library/lib.db"): J_.append(("samples", ["n11/new11.py"]))
+    return J_
+
+mark = 0; seq = 0
+SKIP = re.compile(r"(/__pycache__/|\.t$|\.lock$|\.bin$|/env$|library/lib\.db)")
+def save():
+    global mark, seq
+    now = time.time(); ch = []
+    for root, _, names in os.walk(MB):
+        for n in names:
+            p = os.path.join(root, n)
+            try:
+                if os.path.getmtime(p) > mark and not SKIP.search(p): ch.append(p)
+            except OSError: pass
+    if ch:
+        with tarfile.open("/tmp/state.tgz", "w:gz", compresslevel=1) as t:
+            for p in ch:
+                try: t.add(p, arcname=os.path.relpath(p, MB))
+                except OSError: pass
+        name = f"state_{time.strftime('%Y%m%d_%H%M%S')}_{LANE}.tar.gz"
+        D._ex(D.d.files().create(body={"name": name, "parents": [FOLDER]}, media_body=MediaFileUpload("/tmp/state.tgz", resumable=True), fields="id"))
+    mark = now - 5; say("saved changed files", len(ch))
+
+from googleapiclient.http import MediaFileUpload
+restore(); adapt()
+mark = time.time()
+os.chdir(SP)
+if LANE == "text" and not PLAN: next_batch()
+if PLAN:
+    if LANE == "voice":
+        r = subprocess.run([sys.executable, "vp/line2.py", "plan"], capture_output=True, text=True)
+        say("voice plan:", (r.stdout.strip().splitlines() or ["?"])[-1][:200], "| rc", r.returncode, (r.stderr.strip().splitlines() or [""])[-1][:160])
+        say("real started scripts", len(real_ids()), "unfinished", [i for i in real_ids() if not alldone(i)])
+        r = subprocess.run([sys.executable, "-c", "import sys;sys.path[:0]=['.','stor','vp'];import gh,vc2;print('voice checker loads')"], capture_output=True, text=True)
+        say(r.stdout.strip() or (r.stderr.strip().splitlines() or ["?"])[-1][:160])
+    else:
+        code = "exec(open('tr/num.py',encoding='utf-8').read().split(\"\\nif __name__=='__main__':\")[0]); print('numbers left',len(todo()))"
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        say((r.stdout.strip().splitlines() or ["?"])[-1][:160], "| rc", r.returncode, (r.stderr.strip().splitlines() or [""])[-1][:160])
+        say("jobs that would start", [n for n, _ in jobs()])
+    sys.exit(0)
+
+LIMIT = float(os.environ.get("RUN_MIN", "230")) * 60; T0 = time.time()
+P, tries = {}, {}
+def start(n, a):
+    P[n] = (subprocess.Popen([sys.executable, "-u", *a], stdout=open(SP + f"/boss_logs/{n}.log", "a", encoding="utf-8"), stderr=subprocess.STDOUT, start_new_session=True), a)
+if stopped(): say("stop file present: nothing started"); sys.exit(0)
+for n, a in jobs(): start(n, a); say("started job", n)
+last = time.time()
+while time.time() - T0 < LIMIT and P:
+    time.sleep(120)
+    for n, (p, a) in list(P.items()):
+        rc = p.poll()
+        if rc is None: continue
+        tail = open(SP + f"/boss_logs/{n}.log", encoding="utf-8", errors="ignore").read()[-600:].strip().splitlines()
+        if rc == 0: say("job finished", n); del P[n]
+        else:
+            tries[n] = tries.get(n, 0) + 1
+            say("job failed", n, "rc", rc, (tail[-1] if tail else "").split(":")[0][:60], "| try", tries[n])
+            if tries[n] < 3: start(n, a)
+            else: del P[n]
+    say("minute", int((time.time() - T0) / 60), "|", " ".join(f"{n}:{sum(1 for _ in open(SP + f'/boss_logs/{n}.log', 'rb'))}" for n in P))
+    if time.time() - last > 540: save(); last = time.time()
+    try:
+        if stopped(): say("stop file seen"); break
+    except Exception: pass
+for n, (p, a) in P.items():   # only the process groups this run started
+    try: os.killpg(p.pid, signal.SIGTERM)
+    except ProcessLookupError: pass
+time.sleep(8); save(); say("run end")

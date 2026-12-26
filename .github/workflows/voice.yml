@@ -1,0 +1,26 @@
+name: voice
+run-name: voice ${{ github.event_name }}
+on:
+  workflow_dispatch:
+    inputs:
+      run_min: {required: false, default: "230"}
+      plan: {required: false, default: "0"}
+concurrency: {group: voice, cancel-in-progress: false}
+permissions: {contents: read, actions: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 285
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q boto3 google-api-python-client google-auth numpy imageio-ffmpeg pynacl cryptography requests > /dev/null
+      - run: python -u boss/work.py voice
+        env:
+          RUN_MIN: ${{ inputs.run_min || '230' }}
+          PLAN: ${{ inputs.plan || '0' }}
+          DRIVE_LANE: ${{ secrets.DRIVE_LANE }}
+          GH143: ${{ secrets.GH143 }}
+          GH123: ${{ secrets.GH123 }}
+          GH_ASR: ${{ secrets.GH_ASR }}
