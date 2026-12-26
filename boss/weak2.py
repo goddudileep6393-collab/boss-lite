@@ -85,5 +85,11 @@ lows = [i for i in sorted(has - set(j_('tr/weak.json'))) if os.path.exists(O + f
 work_ = sorted(weakset, key=lambda i: -low(i)) + lows
 note_('weak', len(weakset), 'others below 8', len(lows))
 S._refresh(True); threading.Thread(target=keeper, daemon=True).start()
-with TPX(260) as x: list(x.map(full_, work_))
+for pass_ in range(1, 9):   # a script stopped by a Drive refusal or an unusable answer is tried again
+    todo_ = [i for i in work_ if 'passed' not in RES.get(i, {}) and len(RES.get(i, {}).get('rounds', {})) < 4]
+    if not todo_: break
+    note_('pass', pass_, 'to do', len(todo_))
+    with TPX(260) as x: list(x.map(full_, todo_))
+    with RLK: json.dump(RES, open(RESF + '.t', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(RESF + '.t', RESF)
+    time.sleep(60)
 note_('WEAK2 END | reached 8 from both', sum('passed' in v for v in RES.values()), 'of', len(work_))

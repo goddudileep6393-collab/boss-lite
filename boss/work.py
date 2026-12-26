@@ -77,6 +77,7 @@ def adapt():
     if nf: print("number lines filled", nf)
     # 26 Dec: every difficult word of these 65 scripts tested right (listening test of 26102650, same rule as release1.py)
     TF = {'401a', '600b', '498', '901', '160', '021', '219b', '379', '466', '624', '699b', '878b', '071', '318', '143', '268', '399', '468', '910', '010a', '512b', '723b', '855', '189', '029', '212', '672a', '574', '291b', '163', '755', '844', '457', '291a', '464', '134', '180', '433', '617a', '155', '702a', '625', '840b', '103', '662', '288', '521b', '486b', '068a', '169', '359b', '664b', '502b', '863a', '082', '872', '642', '397', '645', '263', '552', '983a', '679b', '265', '962'}
+    TF |= set('007 008 010b 018 027 042a 053 056a 056b 059 067 072 088 095 096b 097 099 101 105 106a 114 115 117 119a 137 138b 144b 147a 147b 164 177 194 197 198a 198b 201 209b 217 224 226a 226b 227a 231 237 239 240a 244 255b 256 267 272 273 278 305a 306a 309 312 335a 339b 340b 343 346b 352b 356 357 358 361a 364 377 402 404 405 406a 407 409 410 415 416 425 426a 426b 427 429 449 472 485 497b 499a 519a 521a 536 539 541a 541b 544a 548a 549b 550a 550b 551b 565 569 576 590 600a 606 634a 635a 637b 643 649 652 658a 666a 666b 676a 676b 684a 689 696 703 715 733 735 736 737 741 746b 756a 766 769 793 794 814 839b 857a 861 865 874 876a 882b 888 894 897 902 903 908 924a 924b 925 929 940 945 950 953 954 956 957 960 961 976a 990a 991 997a'.split())   # 26 Dec 12:46: every difficult word right in listening test 26
     p = SP + "/vp/hold_facts_tough.json"
     if os.path.exists(p):
         h = json.load(open(p, encoding="utf-8")); k = [i for i in h if i not in TF]
@@ -224,7 +225,7 @@ P, tries = {}, {}
 def start(n, a):
     P[n] = (subprocess.Popen([sys.executable, "-u", *a], stdout=open(SP + f"/boss_logs/{n}.log", "a", encoding="utf-8"), stderr=subprocess.STDOUT, start_new_session=True), a)
 if stopped(): say("stop file present: nothing started"); sys.exit(0)
-for n, a in jobs(): start(n, a); say("started job", n)
+for n, a in jobs(): start(n, a); say("started job", n); time.sleep(15)   # not all listing Drive in the same minute
 last = time.time()
 while time.time() - T0 < LIMIT and P:
     time.sleep(120)

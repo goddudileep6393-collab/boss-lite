@@ -13,6 +13,17 @@ LIST_S = float(os.environ.get("LANE_LIST_S", "20"))
 _R2_KEEP = re.compile(r"^s2work/ai_lane/workers/w\d+_")   # worker configs: written once, read once -> stay on R2
 
 
+DRVWHY26_ = {}
+def drvwait26_(i, e):   # 26 Dec: Google's advice for 403/429: 2^n seconds plus a random part, at most 32; the reason is printed once a minute
+    import random
+    s = str(e)
+    if "403" in s or "429" in s:
+        r = (re.findall(r"'reason': '(\w+)'", s + str(getattr(e, "error_details", ""))) or [s[-160:]])[0]; DRVWHY26_[r] = DRVWHY26_.get(r, 0) + 1
+        if time.time() - DRVWHY26_.get("t", 0) > 60: DRVWHY26_["t"] = time.time(); print(time.strftime("%H:%M:%S"), "DRIVE SLOW DOWN", {k: v for k, v in DRVWHY26_.items() if k != "t"}, flush=True)
+        time.sleep(min(2 ** i, 32) + random.random() * 4)
+    else: time.sleep(min(2 * (i + 1), 12) + random.random())
+
+
 class _NoKey(Exception):
     def __init__(self, k):
         super().__init__("NoSuchKey " + k); self.response = {"Error": {"Code": "NoSuchKey"}}
@@ -57,11 +68,11 @@ class LaneS3:
         return isinstance(e, OSError) or type(e).__name__ in ("IncompleteRead", "BadStatusLine", "RemoteDisconnected", "CannotSendRequest", "ResponseNotReady", "ServerNotFoundError", "TransportError") or any(x in s for x in ("403", "429", "500", "502", "503", "timed out", "Connection", "SSL", "10054", "forcibly closed"))
 
     def _ex(self, req):
-        for i in range(6):
+        for i in range(9):
             try:
                 self.calls += 1; return req.execute()
             except Exception as e:
-                if self._temp(e) and i < 5: self._reset(getattr(req, "http", None)); time.sleep(2 * (i + 1)); continue
+                if self._temp(e) and i < 8: self._reset(getattr(req, "http", None)); drvwait26_(i, e); continue
                 raise
 
     def _lane(self, k): return True   # 23 Dec owner: R2 is never used, everything is on Drive
@@ -95,7 +106,7 @@ class LaneS3:
         if not self._lane(Key): return self.real.get_object(Bucket=Bucket, Key=Key, **kw)
         f = self._find(Key)
         if not f: raise _NoKey(Key)
-        for i in range(6):   # 22 Dec: reads had no retry at all
+        for i in range(9):   # 22 Dec: reads had no retry at all
             buf = io.BytesIO(); dl = MediaIoBaseDownload(buf, self.d.files().get_media(fileId=f["id"]))
             try:
                 done = False
@@ -105,7 +116,7 @@ class LaneS3:
                 if "404" in str(e):
                     with self.L: self.idx.pop(Key, None)
                     raise _NoKey(Key)
-                if self._temp(e) and i < 5: self._reset(); time.sleep(2 * (i + 1)); continue
+                if self._temp(e) and i < 8: self._reset(); drvwait26_(i, e); continue
                 raise
         self.calls += 1; b = buf.getvalue()
         return {"Body": io.BytesIO(b), "ContentLength": len(b), "LastModified": _dt(f["modifiedTime"])}
