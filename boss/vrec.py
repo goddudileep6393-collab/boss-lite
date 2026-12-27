@@ -41,6 +41,7 @@ def shot(tag):   # private picture of the phone when something is wrong
         p = adb("exec-out", "screencap", "-p"); im = Image.open(io.BytesIO(p)).convert("RGB"); im.thumbnail((540, 1200)); im.save(W + "s.jpg", quality=70); up(W + "s.jpg", f"zz_shot_{NUM}_{tag}_{time.strftime('%H%M%S')}.jpg")
     except Exception as e: log("shot", type(e).__name__)
 SHOTS = [0]
+def down(): adb("shell", "input", "swipe", "540", "1300", "540", "500", "250"); time.sleep(1.2)   # to the end of the answer, where the button is
 def tapread():   # reads the screen again each time, so the press lands on the button
     m = re.findall(r'content-desc="Read aloud"[^>]*bounds="([^"]+)"', ui_())
     if m: adb("shell", "input", "tap", *mid(m[-1])); P_["taps"].append(m[-1])
@@ -68,9 +69,11 @@ def one(j):
     c = []
     for _ in range(22):
         time.sleep(3); x = ui_(); c = texts(x)
-        if "Read aloud" in c: break
-    if "Read aloud" not in c: P["why"] = "no button"; P["same"] = any(nrm(z) == nrm(T) for z in c); P["seen"] = [z[:40] for z in c if z][-12:]; j_ = " ".join(z for z in c if len(z) < 200); P["limit"] = bool(re.search(r"limit|try again later|too many", j_, re.I)); return P
-    P["same"] = any(nrm(z) == nrm(T) for z in c); m = re.findall(r'content-desc="Read aloud"[^>]*bounds="([^"]+)"', x)
+        m = re.findall(r'content-desc="Read aloud"[^>]*bounds="([^"]+)"', x)
+        if m and int(mid(m[-1])[1]) < 1900: break
+        if m or any(nrm(z) == nrm(T) for z in c): P["same"] = P.get("same") or any(nrm(z) == nrm(T) for z in c); down()   # a long answer hides the button below
+    if "Read aloud" not in c: P["why"] = "no button"; P["same"] = P.get("same") or any(nrm(z) == nrm(T) for z in c); P["seen"] = [z[:40] for z in c if z][-12:]; j_ = " ".join(z for z in c if len(z) < 200); P["limit"] = bool(re.search(r"limit|try again later|too many", j_, re.I)); return P
+    P["same"] = P.get("same") or any(nrm(z) == nrm(T) for z in c); m = re.findall(r'content-desc="Read aloud"[^>]*bounds="([^"]+)"', x)
     P_["taps"] = P["taps"] = []; snd, sec, ended, again = listen(tapread, 240); w = len(T.split()); P.update(sec=sec, ended=ended, words=w, again=again)
     if not sec or not ended or sec < w * .22: P["why"] = "sound short or cut"; P["seen"] = [z[:40] for z in texts(ui_()) if z][-14:]; shot("nosound"); return P
     P["snd"] = snd; return P
