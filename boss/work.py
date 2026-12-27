@@ -141,7 +141,7 @@ for a_ in range(33,43):
 ACC_=[x for x in range(1,44) if x in CFGS]
 """)
     edit(SP + "/tr/keepw.py", "for a in ACC:\n                if n>=LIM", "for a in ACC_:\n                if n>=LIM")
-    edit(SP + "/tr/keepw.py", "idle_min=12,tabs=20)", "idle_min=12,tabs=20,quick=a in (3,9,15,21))")   # 27 Dec: shorter waits while sending, tested on 4 accounts first
+    edit(SP + "/tr/keepw.py", "idle_min=12,tabs=20)", "idle_min=12,tabs=20,quick=True)")   # 28 Dec: shorter waits while sending: 4 accounts for 40 min did 2.56 a minute against 2.01, failures the same -> all
     edit(SP + "/vp/autofix.py", "def busy(i): return ", "def busy(i): return False and ")
     for p in glob.glob(SP + "/vp/*.lock") + glob.glob(SP + "/tr/STOP*") + glob.glob(SP + "/vp/STOP*"): os.remove(p)
     env = MB + "/env"
