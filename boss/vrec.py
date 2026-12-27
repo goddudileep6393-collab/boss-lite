@@ -13,17 +13,29 @@ def have():
 def up(p, n): D.d.files().create(body={"name": n, "parents": [OUT]}, media_body=MediaFileUpload(p), fields="id").execute(num_retries=5)
 nrm = lambda a: " ".join(a.replace("\u200c", "").replace("\u200b", "").replace("\u200d", "").split())
 texts = lambda x: [html.unescape(z) for z in re.findall(r'(?:text|content-desc)="([^"]*)"', x)]
-def listen(tap, most):   # starts the recording, presses Read aloud, ends 4 s after the voice has stopped
-    b = []; t0 = time.time(); on = 0; last = 0; fm = pb.AudioFormat(samplingRate=44100, channels=pb.AudioFormat.Stereo, format=pb.AudioFormat.AUD_FMT_S16); call = ST.streamAudio(fm, timeout=most + 30); pressed = False
+def listen(tap, most):   # the phone sends sound data only while something plays: so press by the clock, never wait for data first
+    b = []; st = {"on": 0, "last": 0}; fm = pb.AudioFormat(samplingRate=44100, channels=pb.AudioFormat.Stereo, format=pb.AudioFormat.AUD_FMT_S16); call = ST.streamAudio(fm, timeout=most + 60)
+    def read():
+        try:
+            for p in call:
+                b.append(p.audio); a = array.array("h"); a.frombytes(p.audio[:len(p.audio) // 2 * 2])
+                if max((abs(z) for z in a[::40]), default=0) > 300: st["last"] = time.time(); st["on"] = st["on"] or st["last"]
+        except Exception: pass
+    th = threading.Thread(target=read, daemon=True); th.start(); time.sleep(1); tap(); t0 = time.time(); again = 0
+    while time.time() - t0 < most:
+        time.sleep(.5); now = time.time()
+        if st["on"] and now - st["last"] > 5: break
+        if not st["on"] and now - t0 > 14 * (again + 1):
+            if again == 2: break
+            again += 1; tap()   # the very first press on a fresh phone sometimes plays nothing
+    call.cancel(); th.join(5); return b"".join(b), round(st["last"] - st["on"], 1) if st["on"] else 0, bool(st["on"] and time.time() - st["last"] > 4.5), again
+NOTE = []; NID = [None]
+def note(x):   # a small private status file, so that trouble is seen while the phone still runs
+    NOTE.append([time.strftime("%H:%M:%S"), x]); open(W + "s.json", "w").write(json.dumps(NOTE[-60:])); m = MediaFileUpload(W + "s.json")
     try:
-        for p in call:
-            b.append(p.audio); now = time.time()
-            if not pressed and now - t0 > 1: threading.Thread(target=tap, daemon=True).start(); pressed = True
-            a = array.array("h"); a.frombytes(p.audio[:len(p.audio) // 2 * 2]); v = max((abs(z) for z in a[::40]), default=0)
-            if v > 400: on = on or now; last = now
-            if (on and now - last > 4) or (not on and now - t0 > 25) or now - t0 > most: break
-    finally: call.cancel()
-    return b"".join(b), round(last - on, 1) if on else 0, bool(on and time.time() - last > 3.5)
+        if NID[0]: D.d.files().update(fileId=NID[0], media_body=m).execute()
+        else: NID[0] = D.d.files().create(body={"name": f"zz_status_{NUM}.json", "parents": [OUT]}, media_body=m, fields="id").execute()["id"]
+    except Exception as e: log("note", type(e).__name__)
 def one(j):
     T = j["t"]; P = {"why": ""}; press(ui_(), ["New chat"]); b = []
     for _ in range(12):
@@ -40,12 +52,12 @@ def one(j):
     for _ in range(22):
         time.sleep(3); x = ui_(); c = texts(x)
         if "Read aloud" in c: break
-    if "Read aloud" not in c: P["why"] = "no button"; j_ = " ".join(c); P["limit"] = bool(re.search(r"limit|try again later|too many", j_, re.I)); return P
+    if "Read aloud" not in c: P["why"] = "no button"; P["same"] = any(nrm(z) == nrm(T) for z in c); P["seen"] = [z[:40] for z in c if z][-12:]; j_ = " ".join(z for z in c if len(z) < 200); P["limit"] = bool(re.search(r"limit|try again later|too many", j_, re.I)); return P
     P["same"] = any(nrm(z) == nrm(T) for z in c); m = re.findall(r'content-desc="Read aloud"[^>]*bounds="([^"]+)"', x)
-    snd, sec, ended = listen(lambda: adb("shell", "input", "tap", *mid(m[-1])), 240); w = len(T.split()); P.update(sec=sec, ended=ended, words=w)
+    snd, sec, ended, again = listen(lambda: adb("shell", "input", "tap", *mid(m[-1])), 240); w = len(T.split()); P.update(sec=sec, ended=ended, words=w, again=again)
     if not sec or not ended or sec < w * .22: P["why"] = "sound short or cut"; return P
     P["snd"] = snd; return P
-log("list", len(JB["jobs"])); bad = 0; n_ok = 0; todo = [j for j in JB["jobs"]]; TRY = {}
+log("list", len(JB["jobs"])); note("ready"); bad = 0; n_ok = 0; todo = [j for j in JB["jobs"]]; TRY = {}
 mine = lambda H: [j for j in sorted(todo, key=lambda j: (j["pri"], j["n"])) if j["n"] + ".mp3" not in H and TRY.get(j["n"], 0) < 3]
 while time.time() < END - 300:
     H = have(); L = mine(H); L = [j for i, j in enumerate(sorted(todo, key=lambda j: (j["pri"], j["n"]))) if i % OF == NUM - 1 and j in L] or L[(NUM - 1) * max(1, len(L) // OF):][:1] or L[:1]   # own share first, then help the others
@@ -60,7 +72,7 @@ while time.time() < END - 300:
             r = subprocess.run([FF, "-v", "error", "-y", "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", "-", "-ac", "1", "-b:a", "160k", W + "x.mp3"], input=snd)
             up(W + "x.mp3", j["n"] + ".mp3"); open(W + "x.json", "w").write(json.dumps({**P, "h": j["h"], "at": time.time(), "num": NUM})); up(W + "x.json", j["n"] + ".json"); n_ok += 1; bad = 0
         else: bad += 1
-        log("done", n_ok, "try", TRY[j["n"]], P)
+        log("done", n_ok, "try", TRY[j["n"]], P); note([j["n"], n_ok, TRY[j["n"]], P])
         if P.get("login"): log("signed out: stop"); sh(A + "emu kill", 20); sys.exit(0)
         if P.get("limit"): log("Meta says slow down: rest 10 min"); time.sleep(600)
         elif bad >= 3: sh(A + f"shell am force-stop {PK}"); time.sleep(2); sh(A + f"shell monkey -p {PK} -c android.intent.category.LAUNCHER 1"); time.sleep(12); bad = 0
