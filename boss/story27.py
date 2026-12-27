@@ -182,10 +182,10 @@ if __name__=='__main__':
             def waits(r):
                 f=film(r); return any(k in f and f[k].strip()!=v.strip() and k not in AP.get(r,{}).get('dropped',[]) for k,v in hand.get(r,{}).items())
             T=[r for r in R if len(R[r]['v'])==2 and r not in weak and not st_have(r,R[r]['h']) and not waits(r)]
-            T.sort(key=lambda r:bool(st_places(r)))   # scripts without any named place need one answer only: first
+            T.sort(key=lambda r:(bool(st_places(r)),len(st_places(r))))   # scripts without any named place need one answer only: first
             log('no place named',sum(not st_places(r) for r in T))
             log('STORY to do',len(T),'done',len(st_W),'good',sum(x['good'] for x in st_W.values()))
-            with TPX(260) as X: list(X.map(safe,T))
+            with TPX(130) as X: list(X.map(safe,T))
         except SystemExit: raise
         except Exception as e: log('STORY loop',type(e).__name__,str(e)[:120])
         time.sleep(180)
