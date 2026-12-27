@@ -4,6 +4,15 @@ HERE = os.path.dirname(os.path.abspath(__file__)); V = open(HERE + "/vlogin.py",
 V = V.replace('\nexec(code)\n', """\ncode = code.replace('subprocess.Popen(f"{S}/emulator', 'EMU = subprocess.Popen(f"{S}/emulator', 1).replace('emu.txt 2>&1", shell=True)', 'emu.txt 2>&1", shell=True, start_new_session=True)', 1); assert 'EMU = ' in code and 'start_new_session' in code\nexec(code)\n""", 1)
 exec(V[:V.index('PAGE = """')]); exec(V[V.index("def ui_():"):V.index("def login(")])
 import html, array, imageio_ffmpeg
+UIT = [0]
+def ui_():   # a stuck screen reading ends by itself after 12 s and is tried again (27 Dec: one hanging call blocked phones 1-5)
+    for k in range(3):
+        try:
+            x = adb("shell", "rm -f /sdcard/u.xml; timeout -s 9 12 uiautomator dump /sdcard/u.xml >/dev/null 2>&1; cat /sdcard/u.xml", t=25).decode("utf-8", "replace")
+            if "<node" in x: return x
+        except subprocess.TimeoutExpired: UIT[0] += 1
+        time.sleep(1.5)
+    return ""
 NUM = int(os.environ["NUM"]); OF = int(os.environ["OF"]); END = time.time() + 60 * int(os.environ.get("MINUTES", "300")); FF = imageio_ffmpeg.get_ffmpeg_exe()
 fetch("vrec_jobs.json", W + "jobs.json"); JB = json.load(open(W + "jobs.json", encoding="utf-8")); OUT = JB["folder"]
 def have():
