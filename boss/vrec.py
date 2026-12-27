@@ -1,6 +1,7 @@
 # records the approved scripts with the app's own Read aloud button. List and results are private Drive files; this log shows only counts.
 import os
 HERE = os.path.dirname(os.path.abspath(__file__)); V = open(HERE + "/vlogin.py", encoding="utf-8").read()
+V = V.replace('\nexec(code)\n', """\ncode = code.replace('subprocess.Popen(f"{S}/emulator', 'EMU = subprocess.Popen(f"{S}/emulator', 1).replace('emu.txt 2>&1", shell=True)', 'emu.txt 2>&1", shell=True, start_new_session=True)', 1); assert 'EMU = ' in code and 'start_new_session' in code\nexec(code)\n""", 1)
 exec(V[:V.index('PAGE = """')]); exec(V[V.index("def ui_():"):V.index("def login(")])
 import html, array, imageio_ffmpeg
 NUM = int(os.environ["NUM"]); OF = int(os.environ["OF"]); END = time.time() + 60 * int(os.environ.get("MINUTES", "300")); FF = imageio_ffmpeg.get_ffmpeg_exe()
@@ -41,6 +42,16 @@ def shot(tag):   # private picture of the phone when something is wrong
         p = adb("exec-out", "screencap", "-p"); im = Image.open(io.BytesIO(p)).convert("RGB"); im.thumbnail((540, 1200)); im.save(W + "s.jpg", quality=70); up(W + "s.jpg", f"zz_shot_{NUM}_{tag}_{time.strftime('%H%M%S')}.jpg")
     except Exception as e: log("shot", type(e).__name__)
 SHOTS = [0]
+def reboot():   # a frozen phone: put the saved phone back and start this program again with the time that is left
+    n = int(os.environ.get("REBOOTS", "0")) + 1
+    if n > 8: log("too many phone restarts: stop"); sh(A + "emu kill", 20); sys.exit(1)
+    shot("frozen"); log("phone restart", n)
+    try: sh(A + "emu kill", 20)
+    except Exception: pass
+    time.sleep(8)
+    try: os.killpg(EMU.pid, 9)   # only the phone this program started
+    except ProcessLookupError: pass
+    time.sleep(4); os.environ.update(REBOOTS=str(n), MINUTES=str(max(6, int((END - time.time()) / 60)))); sys.stdout.flush(); os.execv(sys.executable, [sys.executable, "-u", os.path.abspath(__file__)])
 def down(): adb("shell", "input", "swipe", "540", "1300", "540", "500", "250"); time.sleep(1.2)   # to the end of the answer, where the button is
 def tapread():   # reads the screen again each time, so the press lands on the button
     m = re.findall(r'content-desc="Read aloud"[^>]*bounds="([^"]+)"', ui_())
@@ -77,7 +88,7 @@ def one(j):
     P_["taps"] = P["taps"] = []; snd, sec, ended, again = listen(tapread, 240); w = len(T.split()); P.update(sec=sec, ended=ended, words=w, again=again)
     if not sec or not ended or sec < w * .22 or sec > w * .9 + 6: P["why"] = "sound short, cut or too long"; P["seen"] = [z[:40] for z in texts(ui_()) if z][-14:]; shot("nosound"); return P
     P["snd"] = snd; return P
-sh(A + "shell settings put global hide_error_dialogs 1"); sh(A + "shell settings put secure anr_show_background 0"); log("list", len(JB["jobs"])); note("ready"); bad = 0; n_ok = 0; todo = [j for j in JB["jobs"]]; TRY = {}
+sh(A + "shell settings put global hide_error_dialogs 1"); sh(A + "shell settings put secure anr_show_background 0"); log("list", len(JB["jobs"])); note("ready"); bad = 0; row = 0; n_ok = 0; todo = [j for j in JB["jobs"]]; TRY = {}
 mine = lambda H: [j for j in sorted(todo, key=lambda j: (j["pri"], j["n"])) if j["n"] + ".mp3" not in H and TRY.get(j["n"], 0) < 3]
 while time.time() < END - 300:
     H = have(); L = mine(H); L = [j for i, j in enumerate(sorted(todo, key=lambda j: (j["pri"], j["n"]))) if i % OF == NUM - 1 and j in L] or L[(NUM - 1) * max(1, len(L) // OF):][:1] or L[:1]   # own share first, then help the others
@@ -91,10 +102,11 @@ while time.time() < END - 300:
         snd = P.pop("snd", None)
         if snd and (P["same"] or TRY[j["n"]] >= 2):
             r = subprocess.run([FF, "-v", "error", "-y", "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", "-", "-ac", "1", "-b:a", "160k", W + "x.mp3"], input=snd)
-            up(W + "x.mp3", j["n"] + ".mp3"); open(W + "x.json", "w").write(json.dumps({**P, "h": j["h"], "at": time.time(), "num": NUM})); up(W + "x.json", j["n"] + ".json"); n_ok += 1; bad = 0
-        else: bad += 1
+            up(W + "x.mp3", j["n"] + ".mp3"); open(W + "x.json", "w").write(json.dumps({**P, "h": j["h"], "at": time.time(), "num": NUM})); up(W + "x.json", j["n"] + ".json"); n_ok += 1; bad = 0; row = 0
+        else: bad += 1; row += 1
         log("done", n_ok, "try", TRY[j["n"]], P); note([j["n"], n_ok, TRY[j["n"]], P])
         if P.get("login"): log("signed out: stop"); sh(A + "emu kill", 20); sys.exit(0)
         if P.get("limit"): log("Meta says slow down: rest 10 min"); time.sleep(600)
+        elif row >= 5: reboot()
         elif bad >= 3 or P.get("stuck"): sh(A + f"shell am force-stop {PK}"); time.sleep(2); sh(A + f"shell monkey -p {PK} -c android.intent.category.LAUNCHER 1"); time.sleep(12); bad = 0
 log("finished", n_ok); sh(A + "emu kill", 20)
