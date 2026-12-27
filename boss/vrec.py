@@ -58,7 +58,13 @@ def one(j):
     if not b: P["why"] = "no box"; P["login"] = bool(re.search(r"Log in or create|Get started with Meta AI|Password", x)); return P
     adb("shell", "input", "tap", *mid(b[-1][1])); time.sleep(1.2)
     ST.setClipboard(pb.ClipData(text="Reply with exactly the text below, word for word. Do not add, remove or change anything.\n\n" + T), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(1.5)
-    if not press(ui_(), ["Send"]): P["why"] = "no send"; return P
+    for k_ in range(5):
+        x = ui_()
+        if press(x, ["Send"]): break
+        if "responding" in x: press(x, ["Wait"])
+        elif k_ == 2: adb("shell", "input", "tap", *mid(b[-1][1])); time.sleep(1); adb("shell", "input", "keyevent", "279")   # paste once more
+        time.sleep(2)
+    else: P["why"] = "no send"; P["seen"] = [z[:40] for z in texts(x) if z][-14:]; shot("nosend"); P["stuck"] = True; return P
     c = []
     for _ in range(22):
         time.sleep(3); x = ui_(); c = texts(x)
@@ -73,6 +79,7 @@ mine = lambda H: [j for j in sorted(todo, key=lambda j: (j["pri"], j["n"])) if j
 while time.time() < END - 300:
     H = have(); L = mine(H); L = [j for i, j in enumerate(sorted(todo, key=lambda j: (j["pri"], j["n"]))) if i % OF == NUM - 1 and j in L] or L[(NUM - 1) * max(1, len(L) // OF):][:1] or L[:1]   # own share first, then help the others
     if not L: log("nothing left"); break
+    if NUM == 6: L = [j for j in mine(H) if j["pri"] == 0] + L
     for j in L[:12]:
         if time.time() > END - 300: break
         TRY[j["n"]] = TRY.get(j["n"], 0) + 1
@@ -86,5 +93,5 @@ while time.time() < END - 300:
         log("done", n_ok, "try", TRY[j["n"]], P); note([j["n"], n_ok, TRY[j["n"]], P])
         if P.get("login"): log("signed out: stop"); sh(A + "emu kill", 20); sys.exit(0)
         if P.get("limit"): log("Meta says slow down: rest 10 min"); time.sleep(600)
-        elif bad >= 3: sh(A + f"shell am force-stop {PK}"); time.sleep(2); sh(A + f"shell monkey -p {PK} -c android.intent.category.LAUNCHER 1"); time.sleep(12); bad = 0
+        elif bad >= 3 or P.get("stuck"): sh(A + f"shell am force-stop {PK}"); time.sleep(2); sh(A + f"shell monkey -p {PK} -c android.intent.category.LAUNCHER 1"); time.sleep(12); bad = 0
 log("finished", n_ok); sh(A + "emu kill", 20)
