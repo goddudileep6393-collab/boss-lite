@@ -1,10 +1,11 @@
 # 27 Dec owner: every language matters; a script is voice ready only when ALL its languages pass. One script in one language at a time:
 # two readers name faults -> an editor repairs ONLY those lines -> code locks numbers and names -> a judge who does not know which is old compares -> a fresh reader says PASS or not. At most 3 rounds.
+# ONE CLIP PER LINE, the same clip under all languages (owner 27 Dec): what a line shows must be heard in that same line, and a line may not grow much longer than its clip.
 # Result = SUGGESTION in tr/lang28.json. A script changes only through sign_ctl.json lang.put (read and accepted lines), and only where the old line is still the same.
 import os,sys
 exec(open(os.path.dirname(os.path.abspath(__file__))+'/holes27.py',encoding='utf-8').read().split('\nFIRST=')[0])
 STOPF=SP+'tr/STOP_LANG28'; LF=SP+'tr/lang28.json'; la_W=json.load(open(LF,encoding='utf-8')) if os.path.exists(LF) else {}; la_L=threading.Lock(); la_OLD=SP+'vp/lang_old/'; os.makedirs(la_OLD,exist_ok=True)
-la_NM={'te':'Telugu','hi':'Hindi','ta':'Tamil','kn':'Kannada','ml':'Malayalam'}; la_KIND='MEANING|UNCLEAR|ORDER|STYLE|WORDS|NAME'
+la_NM={'te':'Telugu','hi':'Hindi','ta':'Tamil','kn':'Kannada','ml':'Malayalam'}; la_KIND='MEANING|UNCLEAR|ORDER|STYLE|WORDS|NAME|SHIFT'
 la_MON='January|February|March|April|May|June|July|August|September|October|November|December'
 la_NAT={'te':'జనవరి|ఫిబ్రవరి|మార్చి|ఏప్రిల్|జూన్|జూలై|ఆగస్టు|సెప్టెంబర్|అక్టోబర్|నవంబర్|డిసెంబర్','hi':'जनवरी|फ़?रवरी|मार्च|अप्रैल|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर','ta':'ஜனவரி|பிப்ரவரி|மார்ச்|ஏப்ரல்|ஜூன்|ஜூலை|ஆகஸ்ட்|செப்டம்பர்|அக்டோபர்|நவம்பர்|டிசம்பர்','kn':'ಜನವರಿ|ಫೆಬ್ರವರಿ|ಮಾರ್ಚ್|ಏಪ್ರಿಲ್|ಜೂನ್|ಜುಲೈ|ಆಗಸ್ಟ್|ಸೆಪ್ಟೆಂಬರ್|ಅಕ್ಟೋಬರ್|ನವೆಂಬರ್|ಡಿಸೆಂಬರ್','ml':'ജനുവരി|ഫെബ്രുവരി|മാർച്ച്|ഏപ്രിൽ|ജൂൺ|ജൂലൈ|ഓഗസ്റ്റ്|സെപ്റ്റംബർ|ഒക്ടോബർ|നവംബർ|ഡിസംബർ'}
 # "millions" said as "lakhs" is ten times too small
@@ -16,6 +17,9 @@ def la_must(l,en,T):
     if la_LATM.search(al) and re.search(la_NAT[l],al):
         for k,v in T.items():
             if la_LATM.search(v): m[k]=f'the month is in English letters here and in {la_NM[l]} letters in other lines: write the month in {la_NM[l]} letters, same day and year'
+    r_=sum(map(len,T.values()))/max(1,sum(len(en[k].strip()) for k in T))
+    for k,v in T.items():
+        if len(v)>60 and len(v)>1.9*r_*len(en[k].strip()): m[k]='too long for its film clip, which is as short as the English line: say it shorter, nothing important lost'
     a,b=la_LAKH[l]
     for k,v in T.items():
         if re.search(r'\bmillions\b',en.get(k,''),re.I) and re.search(a,v) and not re.search(b,v): m[k]=f'"millions" was made ten times too small; say {la_TEN[l]} or an equally large amount'
@@ -32,10 +36,11 @@ ORDER = the words stand in English order, or an English picture-phrase was trans
 STYLE = the film changes between everyday spoken {L} and written, bookish {L}, or the respect form for the same person changes. The right style is the everyday spoken style that most of the film has. If one part of the film has the other style, name EVERY line of that part.
 WORDS = an ordinary English word where every {L} speaker uses the {L} word. Exam terms, names of laws, bodies, treaties and subjects must STAY in English, with their explanation.
 NAME = the same person, place or term is written in two ways in the film.
+SHIFT = one picture is shown for each line, the same picture in all languages. The person, object, place or action of the English line is not heard in this {L} line but in another line. (Small words, verb endings and joining words may stand in the neighbour line, that is no fault.)
 Do not hunt for matters of taste. A line that is simply good stays. A good film has few faults or none.
 
 Answer only:
-FAULT | <line name> | <MEANING, UNCLEAR, ORDER, STYLE, WORDS or NAME> | <what is wrong, in English, few words> | <the better {L} line>
+FAULT | <line name> | <MEANING, UNCLEAR, ORDER, STYLE, WORDS, NAME or SHIFT> | <what is wrong, in English, few words> | <the better {L} line>
 one line for each fault, or FAULT | NONE
 SCORE | <1 to 10: how natural and clear is it for a student who hears it? 10 = like a born storyteller, 8 = good, 6 = sounds translated>
 DONE'''
@@ -51,7 +56,8 @@ Write the marked lines again in natural {L}, as a good teacher SAYS it.
 - The meaning of the English stays complete: every fact, number, year, name and cause. Nothing is added.
 - Digits stay digits. Exam terms, names of laws, bodies, treaties and subjects that are in English letters stay in English letters.
 - Same spelling of names, same respect form for each person and same everyday spoken style as most of the film.
-- Each line must join the line before and after it. When one sentence runs over several marked lines you may move words between those lines so that the order is natural in {L}.
+- Each line must join the line before and after it. 
+- ONE PICTURE IS SHOWN FOR EACH LINE, and the same picture is used in all languages. So the person, object, place, number and action of each English line must be heard in that SAME {L} line. When a sentence runs over two lines, make each line a natural piece of its own that fits its picture (a short full sentence is often best). Only small joining words and verb endings may move to the neighbour line.
 - About as long as now. No written, bookish forms. No sentence that keeps the English word order.
 - If a marked line is already good, send it back unchanged.{note}
 
@@ -65,7 +71,7 @@ A few lines of a {L} teaching film exist in two versions, A and B. The student h
 
 For every place answer:
 1. Which version would a good {L} teacher really say, easy to understand at first hearing and joined well to the lines around it? A, B or SAME.
-2. Is the meaning of the English complete and right in A? In B? A lost or changed fact, number, name or exam term is BAD.
+2. Is the meaning of the English complete and right in A? In B? A lost or changed fact, number, name or exam term is BAD. Lines are separated by / : one picture is shown for each line, so it is also BAD if the person, object, place or action of an English line is heard in another line of that version.
 Answer only, for every place:
 PLACE | <number> | <A, B or SAME> | A <OK or BAD> | B <OK or BAD> | <reason, few English words>
 DONE'''
@@ -84,6 +90,9 @@ def la_bad(l,run,T,new):
     lost=[w for w in la_cap(o) if w.lower() not in n.lower()]
     if lost: return 'these English names or terms were lost: '+', '.join(lost)
     if not .55*len(o)-6<=len(n)<=1.5*len(o)+15: return 'much longer or shorter than before'
+    for k in run:   # one clip for each line: the line keeps its numbers, its names and about its length
+        if len(run)>1 and la_dg(T[k])!=la_dg(new[k]): return f'a number moved out of its line {k}; every line has its own picture'
+        if len(new[k])>1.45*len(T[k])+14: return f'line {k} became too long for its picture'
     for a in RG:   # letters of another Indian language
         if a!=l and re.search('['+RG[a].replace('\u0964','')+']',re.sub('[\u0964\u0965]','',n)): return 'letters of another language'
     return ''
@@ -130,7 +139,7 @@ def la_one(n):
                 pl=[]; sw=[]
                 for x,(r,nw) in enumerate(P):
                     s_=(x+go+rnd)%2==1; sw.append(s_); A,B_=(T,nw) if not s_ else (nw,T); a=K.index(r[0]); z=K.index(r[-1])
-                    pl.append(f"PLACE {x+1}\nENGLISH: {' '.join(en[k].strip() for k in r)}\nBEFORE: {T[K[a-1]] if a else '(start)'}\nA: {' / '.join(A[k] for k in r)}\nB: {' / '.join(B_[k] for k in r)}\nAFTER: {T[K[z+1]] if z+1<len(K) else '(end)'}")
+                    pl.append(f"PLACE {x+1}\nENGLISH: {' / '.join(en[k].strip() for k in r)}\nBEFORE: {T[K[a-1]] if a else '(start)'}\nA: {' / '.join(A[k] for k in r)}\nB: {' / '.join(B_[k] for k in r)}\nAFTER: {T[K[z+1]] if z+1<len(K) else '(end)'}")
                 t=ask(f'lj{go}_{n}_{hashlib.md5(" ".join(pl).encode()).hexdigest()[:6]}',la_J.replace('{L}',L).replace('{places}','\n\n'.join(pl)),lambda t:bool(t) and 'DONE' in t[-300:] and 'PLACE' in t)
                 if not t: log(n,'LA waits for the judge'); return
                 Q={int(m[1]):m for m in re.finditer(r'(?m)^\W*PLACE\W*\|\W*(\d+)\W*\|\W*(A|B|SAME)\W*\|\W*A\W*(OK|BAD)\W*\|\W*B\W*(OK|BAD)\W*\|?\s*(.*)$',t)}
