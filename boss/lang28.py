@@ -1,0 +1,174 @@
+# 27 Dec owner: every language matters; a script is voice ready only when ALL its languages pass. One script in one language at a time:
+# two readers name faults -> an editor repairs ONLY those lines -> code locks numbers and names -> a judge who does not know which is old compares -> a fresh reader says PASS or not. At most 3 rounds.
+# Result = SUGGESTION in tr/lang28.json. A script changes only through sign_ctl.json lang.put (read and accepted lines), and only where the old line is still the same.
+import os,sys
+exec(open(os.path.dirname(os.path.abspath(__file__))+'/holes27.py',encoding='utf-8').read().split('\nFIRST=')[0])
+STOPF=SP+'tr/STOP_LANG28'; LF=SP+'tr/lang28.json'; la_W=json.load(open(LF,encoding='utf-8')) if os.path.exists(LF) else {}; la_L=threading.Lock(); la_OLD=SP+'vp/lang_old/'; os.makedirs(la_OLD,exist_ok=True)
+la_NM={'te':'Telugu','hi':'Hindi','ta':'Tamil','kn':'Kannada','ml':'Malayalam'}; la_KIND='MEANING|UNCLEAR|ORDER|STYLE|WORDS|NAME'
+la_MON='January|February|March|April|May|June|July|August|September|October|November|December'
+la_NAT={'te':'జనవరి|ఫిబ్రవరి|మార్చి|ఏప్రిల్|జూన్|జూలై|ఆగస్టు|సెప్టెంబర్|అక్టోబర్|నవంబర్|డిసెంబర్','hi':'जनवरी|फ़?रवरी|मार्च|अप्रैल|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर','ta':'ஜனவரி|பிப்ரவரி|மார்ச்|ஏப்ரல்|ஜூன்|ஜூலை|ஆகஸ்ட்|செப்டம்பர்|அக்டோபர்|நவம்பர்|டிசம்பர்','kn':'ಜನವರಿ|ಫೆಬ್ರವರಿ|ಮಾರ್ಚ್|ಏಪ್ರಿಲ್|ಜೂನ್|ಜುಲೈ|ಆಗಸ್ಟ್|ಸೆಪ್ಟೆಂಬರ್|ಅಕ್ಟೋಬರ್|ನವೆಂಬರ್|ಡಿಸೆಂಬರ್','ml':'ജനുവരി|ഫെബ്രുവരി|മാർച്ച്|ഏപ്രിൽ|ജൂൺ|ജൂലൈ|ഓഗസ്റ്റ്|സെപ്റ്റംബർ|ഒക്ടോബർ|നവംബർ|ഡിസംബർ'}
+# "millions" said as "lakhs" is ten times too small
+la_LAKH={'hi':(r'लाखों','दसियों'),'te':(r'లక్షల','పదుల|పది'),'ta':(r'லட்ச','பத்து'),'kn':(r'ಲಕ್ಷಾಂತರ|ಲಕ್ಷಗಟ್ಟಲೆ','ಹತ್ತ'),'ml':(r'ലക്ഷക്കണക്കിന|ലക്ഷങ്ങൾ','പത്തു|ദശ')}
+la_TEN={'hi':'दसियों लाख','te':'పదుల లక్షల','ta':'பல பத்து லட்சம்','kn':'ಹತ್ತಾರು ಲಕ್ಷ','ml':'പത്തുലക്ഷക്കണക്കിന്'}
+la_LATM=re.compile(rf'\b({la_MON})\b(?!\s+[A-Z][a-z])')   # February Revolution, August Offer stay English
+def la_must(l,en,T):
+    m={}; al=' '.join(T.values())
+    if la_LATM.search(al) and re.search(la_NAT[l],al):
+        for k,v in T.items():
+            if la_LATM.search(v): m[k]=f'the month is in English letters here and in {la_NM[l]} letters in other lines: write the month in {la_NM[l]} letters, same day and year'
+    a,b=la_LAKH[l]
+    for k,v in T.items():
+        if re.search(r'\bmillions\b',en.get(k,''),re.I) and re.search(a,v) and not re.search(b,v): m[k]=f'"millions" was made ten times too small; say {la_TEN[l]} or an equally large amount'
+    return m
+la_F='''TEXT ONLY, no image or video.
+You are a {L} speaker who edits the voice text of teaching films for students in India. The student HEARS each line once. Below is one finished film, each line as: name | English meaning | {L} line that is spoken. A sentence may run over two or three lines.
+
+{film}
+
+Find the {L} lines that a good {L} teacher would NOT say like this. Kinds:
+MEANING = the {L} says something else than the English: a fact, number, size, name, time, cause or person is changed, lost or added. ("millions" is tens of lakhs, not lakhs.)
+UNCLEAR = when heard once, a student cannot tell what is meant, or who does what; or the sentence is broken or unfinished.
+ORDER = the words stand in English order, or an English picture-phrase was translated word by word.
+STYLE = the film changes between everyday spoken {L} and written, bookish {L}, or the respect form for the same person changes. The right style is the everyday spoken style that most of the film has. If one part of the film has the other style, name EVERY line of that part.
+WORDS = an ordinary English word where every {L} speaker uses the {L} word. Exam terms, names of laws, bodies, treaties and subjects must STAY in English, with their explanation.
+NAME = the same person, place or term is written in two ways in the film.
+Do not hunt for matters of taste. A line that is simply good stays. A good film has few faults or none.
+
+Answer only:
+FAULT | <line name> | <MEANING, UNCLEAR, ORDER, STYLE, WORDS or NAME> | <what is wrong, in English, few words> | <the better {L} line>
+one line for each fault, or FAULT | NONE
+SCORE | <1 to 10: how natural and clear is it for a student who hears it? 10 = like a born storyteller, 8 = good, 6 = sounds translated>
+DONE'''
+la_E='''TEXT ONLY, no image or video.
+You are the best {L} storyteller for students. In the film below only the lines marked >> need a repair. Each line: name | English meaning | {L} line that is spoken.
+
+{film}
+
+WHY THEY NEED A REPAIR (and what others suggested; suggestions can be wrong):
+{why}
+
+Write the marked lines again in natural {L}, as a good teacher SAYS it.
+- The meaning of the English stays complete: every fact, number, year, name and cause. Nothing is added.
+- Digits stay digits. Exam terms, names of laws, bodies, treaties and subjects that are in English letters stay in English letters.
+- Same spelling of names, same respect form for each person and same everyday spoken style as most of the film.
+- Each line must join the line before and after it. When one sentence runs over several marked lines you may move words between those lines so that the order is natural in {L}.
+- About as long as now. No written, bookish forms. No sentence that keeps the English word order.
+- If a marked line is already good, send it back unchanged.{note}
+
+Answer only, for every marked line:
+<line name> | <{L} line>
+DONE'''
+la_J='''TEXT ONLY, no image or video.
+A few lines of a {L} teaching film exist in two versions, A and B. The student hears the film once. For every place you see the English meaning, the line before and after, and both versions.
+
+{places}
+
+For every place answer:
+1. Which version would a good {L} teacher really say, easy to understand at first hearing and joined well to the lines around it? A, B or SAME.
+2. Is the meaning of the English complete and right in A? In B? A lost or changed fact, number, name or exam term is BAD.
+Answer only, for every place:
+PLACE | <number> | <A, B or SAME> | A <OK or BAD> | B <OK or BAD> | <reason, few English words>
+DONE'''
+la_dg=lambda t:sorted(re.findall(r'\d+(?:\.\d+)?',re.sub(r'(?<=\d),(?=\d)','',t)))
+la_cap=lambda t:{w for w in re.findall(r"[A-Z][A-Za-z\-]{2,}",t) if not re.fullmatch(la_MON,w)}
+def la_runs(ks,K):   # lines that stand side by side are one place
+    P=[]
+    for k in sorted(ks,key=K.index):
+        if P and K.index(k)==K.index(P[-1][-1])+1: P[-1].append(k)
+        else: P.append([k])
+    return P
+def la_bad(l,run,T,new):
+    o=' '.join(T[k] for k in run); n=' '.join(new[k] for k in run)
+    if any(not new[k].strip() or '|' in new[k] or not re.search('['+RG[l]+']',new[k]) for k in run): return 'a line is empty or not in the language'
+    if la_dg(o)!=la_dg(n): return 'the numbers changed: before '+', '.join(la_dg(o))+' now '+', '.join(la_dg(n))
+    lost=[w for w in la_cap(o) if w.lower() not in n.lower()]
+    if lost: return 'these English names or terms were lost: '+', '.join(lost)
+    if not .55*len(o)-6<=len(n)<=1.5*len(o)+15: return 'much longer or shorter than before'
+    for a in RG:   # letters of another Indian language
+        if a!=l and re.search('['+RG[a].replace('\u0964','')+']',re.sub('[\u0964\u0965]','',n)): return 'letters of another language'
+    return ''
+la_show=lambda en,T,K,mark=():'\n'.join(('>> ' if k in mark else '')+f'{k} | {en[k].strip()} | {T[k].strip()}' for k in K)
+def la_read(q,n,l,en,T,K):
+    t=ask(q,la_F.replace('{L}',la_NM[l]).replace('{film}',la_show(en,T,K)),lambda t:bool(t) and 'DONE' in t[-400:] and 'SCORE' in t and 'FAULT' in t)
+    if not t: return None
+    F=[(m[1],m[2],m[3].strip(' *'),m[4].strip(' *')) for m in re.finditer(rf'(?m)^\W*FAULT\W*\|\W*(HOOK|M\d+)\W*\|\W*({la_KIND})\W*\|([^|\n]*)\|\s*(.+?)\s*$',t) if m[1] in T]
+    s=re.findall(r'(?m)^\W*SCORE\W*\|\W*(\d+(?:\.\d+)?)',t); return F,float(s[-1]) if s else 0
+def la_save(n,d):
+    with la_L: la_W[n]=d; json.dump(la_W,open(LF+'.t','w',encoding='utf-8'),ensure_ascii=False); os.replace(LF+'.t',LF)
+la_h=lambda D:hashlib.md5((' '.join(D['en'].values())+' '.join(D['tr'].values())).encode()).hexdigest()[:6]
+def la_one(n):
+    i,l=n.rsplit('_',1); D=json.load(open(O+n+'.json',encoding='utf-8')); en,T0=D['en'],{k:(v or '').strip() for k,v in D['tr'].items()}; K=list(en); h=la_h(D); L=la_NM[l]
+    if la_W.get(n,{}).get('h')==h and la_W[n].get('end'): return
+    if set(K)!=set(T0): log(n,'LA line names differ'); return
+    T=dict(T0); R_=[]; log_=[]; first=None; keep=set()
+    for rnd in (1,2,3):
+        c=hashlib.md5(' '.join(T.values()).encode()).hexdigest()[:6]
+        with TPX(2) as X_: V=list(X_.map(lambda j:la_read(f'la{j}_{n}_{c}',n,l,en,T,K),(1,2)))
+        if any(v is None for v in V): log(n,'LA waits for a reader'); return
+        sc=[v[1] for v in V]; must=la_must(l,en,T); first=first or sc; hit={}
+        for F,_ in V:
+            for k,kd,w,b in F: hit.setdefault(k,[]).append((kd,w,b))
+        hard={k for k,z in hit.items() if any(x[0] in('MEANING','UNCLEAR') for x in z) or len(z)>1}; R_.append(dict(score=sc,faults={k:z for k,z in hit.items()},must=must))
+        if not must and min(sc)>=8 and not (hard-keep): la_save(n,dict(h=h,end='PASS',first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG PASS',first,'->',sc,'lines',sum(T[k]!=T0[k] for k in K)); return
+        if rnd==3: break
+        todo=set(hit)|set(must)
+        if not todo: continue
+        why='\n'.join([f'{k}: {x[0]}, {x[1]}. Suggestion: {x[2]}' for k in K for x in hit.get(k,[])]+[f'{k}: MUST be repaired: {w}' for k,w in must.items()]); note=''; ok_={}
+        for go in (1,2):
+            left={k for r in la_runs(todo,K) if not all(k in ok_ for k in r) for k in r}
+            if not left: break
+            t=ask(f'le{go}_{n}_{c}',la_E.replace('{L}',L).replace('{film}',la_show(en,{**T,**ok_},K,left)).replace('{why}',why).replace('{note}',note),lambda t:bool(t) and 'DONE' in t[-300:] and bool(re.search(r'(?m)^\W*(HOOK|M\d+)\W*\|',t)))
+            if not t: log(n,'LA waits for the editor'); return
+            G={k:v.strip(' *') for k,v in re.findall(r'(?m)^\W*(HOOK|M\d+)\W*\|\s*(.+?)\s*$',t) if k in left}; G={k:v.split(' | ')[-1].strip() for k,v in G.items()}; P=[]; why_=[]
+            for r in la_runs(left,K):
+                nw={k:G.get(k,T[k]) for k in r}
+                if all(nw[k]==T[k] for k in r): keep|=set(r); ok_.update(nw); continue
+                b=la_bad(l,r,T,nw)
+                if b: why_.append(f'{r[0]}-{r[-1]}: {b}'); continue
+                P.append((r,nw))
+            if P:
+                pl=[]; sw=[]
+                for x,(r,nw) in enumerate(P):
+                    s_=(x+go+rnd)%2==1; sw.append(s_); A,B_=(T,nw) if not s_ else (nw,T); a=K.index(r[0]); z=K.index(r[-1])
+                    pl.append(f"PLACE {x+1}\nENGLISH: {' '.join(en[k].strip() for k in r)}\nBEFORE: {T[K[a-1]] if a else '(start)'}\nA: {' / '.join(A[k] for k in r)}\nB: {' / '.join(B_[k] for k in r)}\nAFTER: {T[K[z+1]] if z+1<len(K) else '(end)'}")
+                t=ask(f'lj{go}_{n}_{hashlib.md5(" ".join(pl).encode()).hexdigest()[:6]}',la_J.replace('{L}',L).replace('{places}','\n\n'.join(pl)),lambda t:bool(t) and 'DONE' in t[-300:] and 'PLACE' in t)
+                if not t: log(n,'LA waits for the judge'); return
+                Q={int(m[1]):m for m in re.finditer(r'(?m)^\W*PLACE\W*\|\W*(\d+)\W*\|\W*(A|B|SAME)\W*\|\W*A\W*(OK|BAD)\W*\|\W*B\W*(OK|BAD)\W*\|?\s*(.*)$',t)}
+                for x,(r,nw) in enumerate(P):
+                    m=Q.get(x+1); s_=sw[x]
+                    if not m: why_.append(f'{r[0]}-{r[-1]}: not judged'); continue
+                    nok=m[3 if s_ else 4]=='OK'; ook=m[4 if s_ else 3]=='OK'; b='new' if m[2]==('A' if s_ else 'B') else 'same' if m[2]=='SAME' else 'old'; force=set(r)&set(must)
+                    log_.append([rnd,r[0],r[-1],b,nok,ook,m[5][:80]])
+                    if nok and (b=='new' or force and b=='same' or force or not ook): ok_.update(nw)
+                    elif ook and b!='new' and not force: keep|=set(r); ok_.update({k:T[k] for k in r})
+                    else: why_.append(f'{r[0]}-{r[-1]}: {m[5]}')
+            if not why_: break
+            note='\n\nAN EARLIER TRY WAS NOT ACCEPTED:\n'+'\n'.join(why_)
+        T.update(ok_)
+    la_save(n,dict(h=h,end='READ',first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},open=sorted((hard-keep)|set(must),key=K.index),rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG READ',first,'->',sc,'open',len((hard-keep)|set(must)))
+def la_ctl():
+    z=S._ex(S.d.files().list(q=f"name='sign_ctl.json' and '{S.folder}' in parents and trashed=false",pageSize=1,fields='files(id)'))['files']; return json.loads(S.d.files().get_media(fileId=z[0]['id']).execute()) if z else {}
+def la_put(P):   # accepted lines only: {name:{line:[old,new]}}
+    for n,c in P.items():
+        f=O+n+'.json'; D=json.load(open(f,encoding='utf-8')); g={k:x[1] for k,x in c.items() if (D['tr'].get(k) or '').strip()==x[0].strip()!=x[1].strip()}
+        if not g: continue
+        if not os.path.exists(la_OLD+n+'.json'): open(la_OLD+n+'.json','w',encoding='utf-8').write(json.dumps(D,ensure_ascii=False))
+        pas=la_W.get(n,{}); D['tr'].update(g); D['lang28']=dict(at=time.strftime('%F %T'),lines=sorted(set((D.get('lang28') or {}).get('lines',[]))|set(g))); open(f+'.t','w',encoding='utf-8').write(json.dumps(D,ensure_ascii=False,indent=0)); os.replace(f+'.t',f)
+        if pas.get('end')=='PASS' and set(pas['new'])==set(c) and all(D['tr'][k].strip()==pas['new'][k] for k in c): la_save(n,{**pas,'h':la_h(D),'put':time.strftime('%F %T')})
+        log(n,'LANG PUT lines',len(g),'of',len(c))
+def la_safe(n):
+    try: la_one(n)
+    except SystemExit: raise
+    except Exception as e: log(n,'LA error',type(e).__name__,str(e)[:120])
+if __name__=='__main__':
+    S._refresh(True); threading.Thread(target=keeper,daemon=True).start()
+    while True:
+        try:
+            c=la_ctl().get('lang') or {}; la_put(c.get('put') or {}); al=[f'{i}_{l}' for i in c.get('ids',[]) for l in la_NM if os.path.exists(O+f'{i}_{l}.json')]
+            T_=[n for n in al if not (la_W.get(n,{}).get('end') and la_W[n]['h']==la_h(json.load(open(O+n+'.json',encoding='utf-8'))))]
+            log('LANG to do',len(T_),'of',len(al),'pass',sum(la_W.get(n,{}).get('end')=='PASS' for n in al))
+            if T_:
+                with TPX(150) as X: list(X.map(la_safe,T_))
+        except SystemExit: raise
+        except Exception as e: log('LANG loop',type(e).__name__,str(e)[:120])
+        time.sleep(60)
