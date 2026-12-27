@@ -130,6 +130,7 @@ def la_one(n):
         if not must and min(sc)>=8 and not (hard-keep) and (rnd>1 or not (set(hit)-keep)): la_save(n,dict(ver=4,h=h,end='PASS',first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG PASS',first,'->',sc,'lines',sum(T[k]!=T0[k] for k in K)); return
         if rnd==4: break
         todo=set(hit)|set(must)
+        if rnd>1 and min(sc)>=8: todo=hard|set(must)   # 27 Dec 14:00: from the second reading on only lines called wrong, unclear or named twice; two thirds of the later repairs were only taste
         if not todo: continue
         why='\n'.join([f'{k}: {x[0]}, {x[1]}. Suggestion: {x[2]}' for k in K for x in hit.get(k,[])]+[f'{k}: MUST be repaired: {w}' for k,w in must.items()]); note=''; ok_={}
         for go in (1,2):
@@ -192,7 +193,7 @@ def la_safe(n):
     finally: la_RUN.discard(n)
 if __name__=='__main__':
     S._refresh(True); threading.Thread(target=keeper,daemon=True).start()
-    POOL_=TPX(350)   # a script joins as soon as it is on the list; nobody waits for the slowest one
+    POOL_=TPX(330)   # a script joins as soon as it is on the list; nobody waits for the slowest one
     while True:
         try:
             c=la_ctl().get('lang') or {}; la_put({n:x for n,x in (c.get('put') or {}).items() if n not in la_RUN}); al=[f'{i}_{l}' for i in c.get('ids',[]) for l in la_NM if os.path.exists(O+f'{i}_{l}.json')]

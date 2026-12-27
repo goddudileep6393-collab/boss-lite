@@ -1,3 +1,4 @@
+# version 4 (27 Dec afternoon): every place is judged for itself, a lost place gets one new try with the reason of the judges, a lost thread and an ending that does not come back are places too.
 # 27 Dec owner: keep every rule, but tell it as a part of the story, not like a rule book. ONLY the places the story readers (holes27) named are repaired.
 # One worker writes, two others compare old and new without knowing which is which and check the facts. The result is a SUGGESTION (tr/story27.json): read before use, no script is changed here.
 import os,sys
@@ -25,10 +26,14 @@ THE ONE PLACE TO REPAIR, lines {a} to {b} (what listeners said; they can be wron
 How to repair:
 - KEEP every rule, number, year, name, article and term of those lines. Nothing may be lost: students need them for an exam.
 - Change at most 5 lines, all of them inside {a} to {b}. All other lines stay exactly as they are.
-- Do it like a good storyteller. At the start of the place let the person of the film NEED the answer (a worry, a question, a refusal). In the middle let one or two rules DECIDE something for that person. At the end say what it changed for them. The plain facts between can stay plain.
+- Choose the SMALLEST repair that fits the kind of the place:
+  JUMP or HOLE = say the missing cause, step or link in plain words, taken from what the film already says elsewhere. One line is often enough. Do NOT put the person of the film into it unless the person is already there.
+  FORCED or ASIDE = make the line plain and natural, or join it to the line before. Nothing else. Do NOT add the person.
+  THREAD LOST or ENDING = one short line, only where it fits by itself, in which the thread is touched again.
+  RULES = do it like a good storyteller. At the start of the place let the person of the film NEED the answer (a worry, a question, a refusal). In the middle let one or two rules DECIDE something for that person. At the end say what it changed. The plain facts between can stay plain.
 GOOD: "Nobody must write an opinion." -> "Then she asks the officer: do you think someone stole the money? He need not say. He must give records, not opinions."
 GOOD: "Papers that risk the country's security may stay closed. But secrecy is the exception." -> "If her question put the country's security at risk, he could keep the paper closed. But she is asking about a village dam. To hide that, he must give her a reason."
-VERY BAD, never do this: pasting the person or object onto fact after fact: "The Act was passed in 2002 to guard trees like hers." "Boards, above Kamla's village, advise the State about such trees." "Goals to be reached by 2030, as falcons keep returning." That is not a story, it is the same list with a name stuck on it. A line that only gets "like hers", "under the tree", "she hears" or a name added must stay as it was.
+VERY BAD, never do this: pasting the person or object onto fact after fact: "The Act was passed in 2002 to guard trees like hers." "Boards, above Kamla's village, advise the State about such trees." "Goals to be reached by 2030, as falcons keep returning." That is not a story, it is the same list with a name stuck on it. Also very bad: "India avoided default. But their roof still waited." or "Now he understands four sounds.": a comment about the person hung behind a fact. A line that only gets "like hers", "under the tree", "she hears" or a name added must stay as it was.
 - If nobody in the film can really meet the rule, one plain line of cause and effect that joins it to the line before is enough.
 - Add NO new fact, number, date or result, and no new comparison. Never invent an action or words for a REAL person or a real event. Only an invented person of the film may ask or do a small everyday thing.
 - Use only the line names of those places, each at most once, in the same order. Short spoken sentences, about as long as now. Do not talk about the film, do not give the listener orders.
@@ -74,17 +79,22 @@ DONE'''
 def st_places(r):
     v=list(R[r]['v'].values()); a,b=[z['faults'] for z in v]; hit=lambda f,G:any(st_num(f[0])<=st_num(g[1])+1 and st_num(g[0])<=st_num(f[1])+1 for g in G)
     P=[f for x,y in((a,b),(b,a)) for f in x if hit(f,y) or f[2] in('RULES','JUMP','HOLE')]; return sorted(P,key=lambda f:st_num(f[0]))
-st_have=lambda r,h:st_W.get(r,{}).get('h')==h and (st_W[r].get('clean') or st_W[r].get('ver')==3)
+st_have=lambda r,h:st_W.get(r,{}).get('h')==h and (st_W[r].get('clean') or st_W[r].get('ver')==4 or st_W[r].get('ver')==3 and st_W[r].get('good'))
 def st_fix(r):
     f=film(r); K=list(f); h=hashlib.md5(' '.join(f.values()).encode()).hexdigest()[:6]
     if R.get(r,{}).get('h')!=h or len(R[r]['v'])<2 or st_have(r,h): return
-    th=ask(f'st27t_{r}_{h}',TP.replace('{film}','\n'.join(f'{k}: {v.strip()}' for k,v in f.items())),lambda t:bool(t) and all(x in t for x in('THREAD','DROP','END','DONE')))
-    if not th: log(r,'no thread answer'); return
-    m=re.search(r'(?m)^\W*THREAD\W*\|\s*(.+?)\s*$',th); thread=m[1] if m else 'the person or object of the first lines'; e_=re.search(r'(?m)^\W*END\W*\|\W*(YES|NO)',th); end=e_[1] if e_ else '?'
-    drop=[]
-    for a,b,w,i_ in re.findall(r'(?m)^\W*DROP\W*\|\W*(HOOK|M\d+)\W+(HOOK|M\d+)\W*\|\s*(.*?)\s*\|\s*(.*?)\s*$',th):
-        if a in K and b in K and st_num(b)-st_num(a)>=5: drop.append([a,b,'THREAD LOST',f'the film leaves its thread and talks about {w}. Idea: {i_}'])
+    pre=st_W.get(r,{}); pre=pre if pre.get('h')==h and 'thread' in pre else {}
+    if pre: thread,end,drop=pre['thread'],pre['end'],pre['drop']
+    else:
+        th=ask(f'st27t_{r}_{h}',TP.replace('{film}','\n'.join(f'{k}: {v.strip()}' for k,v in f.items())),lambda t:bool(t) and all(x in t for x in('THREAD','DROP','END','DONE')))
+        if not th: log(r,'no thread answer'); return
+        m=re.search(r'(?m)^\W*THREAD\W*\|\s*(.+?)\s*$',th); thread=m[1] if m else 'the person or object of the first lines'; e_=re.search(r'(?m)^\W*END\W*\|\W*(YES|NO)',th); end=e_[1] if e_ else '?'
+        drop=[]
+        for a,b,w,i_ in re.findall(r'(?m)^\W*DROP\W*\|\W*(HOOK|M\d+)\W+(HOOK|M\d+)\W*\|\s*(.*?)\s*\|\s*(.*?)\s*$',th):
+            if a in K and b in K and st_num(b)-st_num(a)>=5: drop.append([a,b,'THREAD LOST',f'the film leaves its thread and talks about {w}. Idea: {i_}'])
     P=st_places(r); rec=dict(thread=thread,end=end,drop=drop)
+    two=lambda lo,hi:all(any(lo<=st_num(f[0])<=hi for f in z['faults'] if [f[0],f[1]] in [[p[0],p[1]] for p in P]) for z in R[r]['v'].values())
+    P=sorted(P+drop+([[K[-5],K[-1],'ENDING','the ending does not come back to what the film followed: '+thread]] if end=='NO' and len(K)>8 else []),key=lambda f:st_num(f[0]))
     if not P:
         with L3: st_W[r]=dict(ver=3,h=h,places=[],new={},was={},votes=[],good=False,clean=not drop and end=='YES',at=time.strftime('%F %T'),**rec); json.dump(st_W,open(SF+'.t','w',encoding='utf-8'),ensure_ascii=False); os.replace(SF+'.t',SF)
         log(r,'STORY clean' if not drop and end=='YES' else 'STORY thread to read','| thread',thread[:80],'| lost',len(drop),'| end',end); return
@@ -105,29 +115,43 @@ def st_fix(r):
         if st_pasted([f[k] for k in x],list(x.values())): return 'you only stuck a name or a few words onto lines that otherwise stayed the same; leave such lines alone and change only a line where something really HAPPENS to the person'
         return ''
     ft='\n'.join(f'{k}: {v.strip()}' for k,v in f.items()); fm=lambda t:bool(t) and 'DONE' in t[-300:] and (bool(get(t)) or 'KEEP' in t)
-    def place(a_):
-        n_,(lo,hi,ps)=a_; lo_,hi_=max(0,lo-1),min(len(K)-1,hi+1); note=''
-        for rnd in(0,1,2):
-            t=ask(f'st29w{n_}r{rnd}_{r}_{h}',WP.replace('{film}',ft).replace('{thread}',thread).replace('{a}',st_key(lo_)).replace('{b}',st_key(hi_)).replace('{places}','\n'.join(f'{p[0]} - {p[1]} | {p[2]} | {p[3] if len(p)>3 else ""}' for p in ps)).replace('{note}',note),fm)
-            if not t: return None
-            x={k:v for k,v in get(t).items() if k in f and v!=f[k].strip()}; w=wrong(x,lo_,hi_)
-            if not w: return x
-            note='\n\nAN EARLIER ANSWER WAS NOT ACCEPTED: '+w+'.'
-        log(r,'place',n_,'no usable repair:',w[:60]); return {}
+    show=lambda X,m:'\n'.join(('' if i==0 or X[i-1]==n-1 else '...\n')+m.get(st_key(n),f[st_key(n)]).strip() for i,n in enumerate(X))
+    def judge(n_,x):
+        X=sorted({n for k in x for n in range(st_num(k)-3,st_num(k)+4) if st_key(n) in f}); old,new=show(X,{}),show(X,x); c=hashlib.md5(new.encode()).hexdigest()[:6]
+        def one_(j):
+            A,B=(old,new) if j==1 else (new,old); z=ask(f'st4j{j}p{n_}_{r}_{h}_{c}',JP.replace('{top}',' '.join(list(f.values())[:8])).replace('{a}',A).replace('{b}',B),lambda t:bool(t) and 'BETTER' in t and 'FACTS' in t and 'DONE' in t)
+            if not z: return None
+            q=re.search(r'(?m)^\W*BETTER\W*\|\W*(A|B|SAME)\b\W*\|?\s*(.*?)\s*$',z); c_=re.search(r'(?m)^\W*FACTS\W*\|\s*(.+?)\s*$',z); w=q[1] if q else '?'; nm={'A':'the old text','B':'your text'} if j==1 else {'A':'your text','B':'the old text'}
+            y=lambda s:re.sub(r"\b[Vv](?:ersion|ERSION) ([AB])\b|\b([AB])(?= (?:is|has|keeps|tells|sounds|flows|reads|joins|loses|lost|breaks|adds|added|sticks|gives|explains|makes|repeats|connects|feels|and|or|but|changes|drops|says|uses|puts)\b|'s\b|[,;:.)]|$)",lambda m:nm[m[1] or m[2]],s)
+            return ['new' if w==('B' if j==1 else 'A') else 'same' if w=='SAME' else 'old',c_[1] if c_ else '?',y(q[2]) if q else '',y(c_[1]) if c_ else '']
+        with TPX(2) as X_: return list(X_.map(one_,(1,2)))
+    won=lambda V:all(re.match(r'\W*OK\b',v[1]) and v[0]!='old' for v in V) and any(v[0]=='new' for v in V)
+    def place(a_):   # -> [status, lines, votes, reasons]; keep = the writer finds nothing to repair, lost = no repair was better than the old lines
+        n_,(lo,hi,ps)=a_; lo_,hi_=max(0,lo-1),min(len(K)-1,hi+1); note=''; votes=[]; why=[]; judged=0
+        x={k:v for k,v in pre.get('new',{}).items() if k in f and lo_<=st_num(k)<=hi_}   # the earlier suggestion was only judged together with all other places: judge it alone first
+        for rnd in range(5):
+            if rnd or not x:
+                t=ask(f'st4w{n_}r{rnd}_{r}_{h}',WP.replace('{film}',ft).replace('{thread}',thread).replace('{a}',st_key(lo_)).replace('{b}',st_key(hi_)).replace('{places}','\n'.join(f'{p[0]} - {p[1]} | {p[2]} | {p[3] if len(p)>3 else ""}' for p in ps)).replace('{note}',note),fm)
+                if not t: return None
+                x={k:v for k,v in get(t).items() if k in f and v!=f[k].strip()}
+                if not x and get(t) and not set(get(t))&set(f): why.append('unknown line names'); note='\n\nAN EARLIER ANSWER WAS NOT ACCEPTED: its line names are not in the film.'; continue
+                if not x: return ['keep',{},votes,why]
+            w=wrong(x,lo_,hi_)
+            if w: why.append(w); note='\n\nAN EARLIER ANSWER WAS NOT ACCEPTED: '+w+'.'; continue
+            V=judge(n_,x)
+            if any(v is None for v in V): return None
+            votes=V; judged+=1
+            if won(V): return ['won',x,votes,why]
+            w=' / '.join(dict.fromkeys([v[2] for v in V if v[0]!='new' and v[2]]+[v[3] for v in V if not re.match(r'\W*OK\b',v[1])])); why.append(w)
+            if judged>=3: break
+            note='\n\nAN EARLIER REPAIR:\n'+'\n'.join(f'{k} | {v}' for k,v in x.items())+'\nTwo listeners compared it with the old lines and did not like it better: '+w+'. Write a different, simpler repair without this fault, or answer KEEP if the old lines are good.'
+        return ['lost',{},votes,why]
     with TPX(4) as X_: A_=list(X_.map(place,enumerate(Gs)))
     if any(x is None for x in A_): log(r,'waits for an answer'); return
-    g={k:v for x in A_ for k,v in x.items()}; d=dict(**rec,ver=3,h=h,places=P,open=[[st_key(q[0]),st_key(q[1])] for q,x in zip(Gs,A_) if not x],new=g,was={k:f[k].strip() for k in g},votes=[],at=time.strftime('%F %T'))
-    if g:
-        X=sorted({n for k in g for n in range(st_num(k)-3,st_num(k)+4) if st_key(n) in f}); show=lambda m:'\n'.join(('' if i==0 or X[i-1]==n-1 else '...\n')+m.get(st_key(n),f[st_key(n)]).strip() for i,n in enumerate(X)); old,new=show({}),show(g)
-        for j in(1,2):
-            A,B=(old,new) if j==1 else (new,old)
-            z=ask(f'st29j{j}_{r}_{h}',JP.replace('{top}',' '.join(list(f.values())[:8])).replace('{a}',A).replace('{b}',B),lambda t:bool(t) and 'BETTER' in t and 'FACTS' in t and 'DONE' in t)
-            if not z: log(r,'no judge',j); return
-            b=re.search(r'(?m)^\W*BETTER\W*\|\W*(A|B|SAME)\b',z); c=re.search(r'(?m)^\W*FACTS\W*\|\s*(.+?)\s*$',z); w=b[1] if b else '?'
-            d['votes'].append(['new' if w==('B' if j==1 else 'A') else 'same' if w=='SAME' else 'old',c[1] if c else '?'])
-    d['good']=bool(g) and all(v[0]=='new' and re.match(r'\W*OK\b',v[1]) for v in d['votes'])
+    g={k:v for x in A_ for k,v in x[1].items()}
+    d=dict(**rec,ver=4,h=h,places=P,groups=[dict(a=st_key(q[0]),b=st_key(q[1]),kinds=sorted({p[2] for p in q[2]}),both=two(q[0],q[1]),end=x[0],votes=x[2],why=x[3]) for q,x in zip(Gs,A_)],open=[[st_key(q[0]),st_key(q[1])] for q,x in zip(Gs,A_) if x[0]!='won'],new=g,was={k:f[k].strip() for k in g},votes=[v for x in A_ if x[0]=='won' for v in x[2]],good=bool(g),at=time.strftime('%F %T'))
     with L3: st_W[r]=d; json.dump(st_W,open(SF+'.t','w',encoding='utf-8'),ensure_ascii=False); os.replace(SF+'.t',SF)
-    log(r,'STORY','good' if d['good'] else 'keep old' if not g else 'read','lines',len(g),d['votes'],'| thread',thread[:60],'| lost',len(drop),'| end',end)
+    log(r,'STORY4',' '.join(x[0] for x in A_),'lines',len(g),'| thread',thread[:60])
 def st_ctl():
     z=S._ex(S.d.files().list(q=f"name='sign_ctl.json' and '{S.folder}' in parents and trashed=false",pageSize=1,fields='files(id)'))['files']; return json.loads(S.d.files().get_media(fileId=z[0]['id']).execute()) if z else {}
 def safe(r):
@@ -151,7 +175,7 @@ if __name__=='__main__':
             T.sort(key=lambda r:bool(st_places(r)))   # scripts without any named place need one answer only: first
             log('no place named',sum(not st_places(r) for r in T))
             log('STORY to do',len(T),'done',len(st_W),'good',sum(x['good'] for x in st_W.values()))
-            with TPX(220) as X: list(X.map(safe,T))
+            with TPX(260) as X: list(X.map(safe,T))
         except SystemExit: raise
         except Exception as e: log('STORY loop',type(e).__name__,str(e)[:120])
         time.sleep(180)
