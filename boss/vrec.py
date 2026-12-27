@@ -69,7 +69,7 @@ def one(j):
         if b: break
     if not b: P["why"] = "no box"; P["login"] = bool(re.search(r"Log in or create|Get started with Meta AI|Password", x)); return P
     adb("shell", "input", "tap", *mid(b[-1][1])); time.sleep(1.2)
-    ST.setClipboard(pb.ClipData(text="Reply with exactly the text below, word for word. Do not add, remove or change anything.\n\n" + T), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(1.5)
+    ST.setClipboard(pb.ClipData(text=j.get("ask", "Reply with exactly the text below, word for word. Do not add, remove or change anything.\n\n") + T), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(1.5)
     for k_ in range(5):
         x = ui_()
         if press(x, ["Send"]): break
@@ -77,16 +77,18 @@ def one(j):
         elif k_ == 2: adb("shell", "input", "tap", *mid(b[-1][1])); time.sleep(1); adb("shell", "input", "keyevent", "279")   # paste once more
         time.sleep(2)
     else: P["why"] = "no send"; P["seen"] = [z[:40] for z in texts(x) if z][-14:]; shot("nosend"); P["stuck"] = True; return P
-    c = []
+    c = []; got = []
     for _ in range(22):
         time.sleep(3); x = ui_(); c = texts(x)
+        if j.get("ask"): got += [z for z in c if len(z) > 40 and j["ask"][:40] not in z and z not in got]   # what the app wrote, for the check
         m = re.findall(r'content-desc="Read aloud"[^>]*bounds="([^"]+)"', x)
         if m and int(mid(m[-1])[1]) < 1900: break
         if m or any(nrm(z) == nrm(T) for z in c): P["same"] = P.get("same") or any(nrm(z) == nrm(T) for z in c); down()   # a long answer hides the button below
+    if j.get("ask"): P["got"] = got[-8:]
     if "Read aloud" not in c: P["why"] = "no button"; P["same"] = P.get("same") or any(nrm(z) == nrm(T) for z in c); P["seen"] = [z[:40] for z in c if z][-12:]; j_ = " ".join(z for z in c if len(z) < 200); P["limit"] = bool(re.search(r"limit|try again later|too many", j_, re.I)); return P
     P["same"] = P.get("same") or any(nrm(z) == nrm(T) for z in c); m = re.findall(r'content-desc="Read aloud"[^>]*bounds="([^"]+)"', x)
     P_["taps"] = P["taps"] = []; snd, sec, ended, again = listen(tapread, 240); w = len(T.split()); P.update(sec=sec, ended=ended, words=w, again=again)
-    if not sec or not ended or sec < w * .22 or sec > w * .9 + 6: P["why"] = "sound short, cut or too long"; P["seen"] = [z[:40] for z in texts(ui_()) if z][-14:]; shot("nosound"); return P
+    if not sec or not ended or sec < w * .22 or sec > w * (1.8 if j.get("ask") else .9) + 6: P["why"] = "sound short, cut or too long"; P["seen"] = [z[:40] for z in texts(ui_()) if z][-14:]; shot("nosound"); return P
     P["snd"] = snd; return P
 sh(A + "shell settings put global hide_error_dialogs 1"); sh(A + "shell settings put secure anr_show_background 0"); log("list", len(JB["jobs"])); note("ready"); bad = 0; row = 0; n_ok = 0; todo = [j for j in JB["jobs"]]; TRY = {}
 mine = lambda H: [j for j in sorted(todo, key=lambda j: (j["pri"], j["n"])) if j["n"] + ".mp3" not in H and TRY.get(j["n"], 0) < 3]
@@ -102,11 +104,11 @@ while time.time() < END - 300:
         try: P = one(j)
         except Exception as e: P = {"why": type(e).__name__}
         snd = P.pop("snd", None)
-        if snd and (P["same"] or TRY[j["n"]] >= 2):
+        if snd and (P["same"] or j.get("ask") or TRY[j["n"]] >= 2):
             r = subprocess.run([FF, "-v", "error", "-y", "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", "-", "-ac", "1", "-b:a", "160k", W + "x.mp3"], input=snd)
             up(W + "x.mp3", j["n"] + ".mp3"); open(W + "x.json", "w").write(json.dumps({**P, "h": j["h"], "at": time.time(), "num": NUM})); up(W + "x.json", j["n"] + ".json"); n_ok += 1; bad = 0; row = 0
         else: bad += 1; row += 1
-        log("done", n_ok, "try", TRY[j["n"]], P); note([j["n"], n_ok, TRY[j["n"]], P])
+        log("done", n_ok, "try", TRY[j["n"]], {k: v for k, v in P.items() if k != "got"}); note([j["n"], n_ok, TRY[j["n"]], P])
         if P.get("login"): log("signed out: stop"); sh(A + "emu kill", 20); sys.exit(0)
         if P.get("limit"): log("Meta says slow down: rest 10 min"); time.sleep(600)
         elif row >= 5: reboot()
