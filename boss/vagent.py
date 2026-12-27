@@ -56,7 +56,7 @@ def one(j):
         if not (opencall() or opencall()): P["why"] = "call did not open"; shot("nocall"); return P
     typed = lambda z: any("last line." in n for n, _ in boxes(z)) or z.count("last line.") > x.count("last line."); adb("shell", "input", "tap", "131", "715"); time.sleep(3); ST.setClipboard(pb.ClipData(text=j["t"] + JB["prompt"].replace("{L}", j["lang"])), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(2)
     if not typed(ui_()): P["why"] = "not typed"; shot("nottyped"); adb("shell", f"am force-stop {PK}"); return P
-    R = rec_on(); P["talking"] = still(R, 2.5, 25, 3); R["seen"] = R["last"] = 0; R["b"].clear(); adb("shell", "input keyevent 66; sleep 0.2; input keyevent 3")   # 28 Dec: after a part the voice asks "what next?" in English: let it finish, keep only the sound after the text is sent
+    R = rec_on(); P["talking"] = still(R, 2.5, 25, 3); R["seen"] = R["last"] = 0; R["b"].clear(); adb("shell", "input keyevent 66 3")   # 28 Dec: after a part the voice asks "what next?" in English: let it finish, keep only the sound after the text is sent
     end = still(R, 4.5, 90 + P["words"] * 1.1, 45); x = trim(rec_off(R)); sec = len(x) / 88200; P.update(sec=round(sec, 1), ended=end, holes=holes(x) if len(x) else 0)
     if P["holes"]:
         x2, k = heal(x)
