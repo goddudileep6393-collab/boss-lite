@@ -47,19 +47,21 @@ def one(j):
     typed = lambda z: any("last line." in n for n, _ in boxes(z)) or z.count("last line.") > x.count("last line."); adb("shell", "input", "tap", "131", "715"); time.sleep(3); ST.setClipboard(pb.ClipData(text=j["t"] + JB["prompt"].replace("{L}", j["lang"])), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(2)
     if not typed(ui_()): P["why"] = "not typed"; shot("nottyped"); adb("shell", f"am force-stop {PK}"); return P
     R = rec_on(); time.sleep(1.5); R["seen"] = R["last"] = 0; adb("shell", "input keyevent 66; sleep 0.2; input keyevent 3")
-    end = still(R, 7, 120 + P["words"] * 1.1, 45); x = trim(rec_off(R)); sec = len(x) / 88200; P.update(sec=round(sec, 1), ended=end, holes=holes(x) if len(x) else 0)
+    end = still(R, 4.5, 90 + P["words"] * 1.1, 45); x = trim(rec_off(R)); sec = len(x) / 88200; P.update(sec=round(sec, 1), ended=end, holes=holes(x) if len(x) else 0)
     if not end or sec < P["words"] * .3 or sec > P["words"] * 1.05 + 15: P["why"] = "short, cut or too long"; shot("nosound")
-    elif P["holes"] > 3: P["why"] = "glitches"
+    elif P["holes"] > 1: P["why"] = "glitches"
+    ref = JB.get("cps", {}).get(j["l"]); P["cps"] = round(len(j["t"]) / max(1, sec), 1)   # letters per second: far too slow means it spoke other words, too fast means it left some out
+    if not P["why"] and ref and not ref * .8 < P["cps"] < ref * 1.3: P["why"] = "wrong pace"
     P["snd"] = x; return P
 def loud(x):   # one fixed gain for the whole script, so the emotion stays; only the very highest peaks are held
     m = x[::2].astype(float); v = np.abs(m); r = np.sqrt((m[v > 300] ** 2).mean()); return round(20 * np.log10(10 ** (-17 / 20) * 32768 / r), 1)
 log("list", len(JB["jobs"])); note("ready"); TRY = {}; n_ok = 0; bad = 0; opened = opencall(); note(["call open", opened])
-while time.time() < END - 1200:
+while time.time() < END - 400:
     try: fetch("vagent_jobs.json", W + "j2.json"); JB = json.load(open(W + "j2.json", encoding="utf-8"))
     except Exception as e: log("list kept", type(e).__name__)
     if JB.get("stop"): note("asked to stop"); break
-    H = have(); L = [j for j in sorted(JB["jobs"], key=lambda j: (j["pri"], j["n"])) if j["n"] + ".mp3" not in H and TRY.get(j["n"], 0) < 2]
-    L = [j for i, j in enumerate(L) if i % OF == NUM - 1] or L[:1]
+    H = have(); L = [j for j in sorted(JB["jobs"], key=lambda j: (j["pri"], j["n"])) if j["n"] + ".mp3" not in H and TRY.get(j["n"], 0) < 3]
+    G_ = []; [G_.append(j["g"]) for j in sorted(JB["jobs"], key=lambda j: (j["pri"], j["n"])) if j["g"] not in G_]; G_ = {g: i for i, g in enumerate(G_)}; L = [j for j in L if G_[j["g"]] % OF == NUM - 1] or L[-1:]   # one phone speaks all parts of one script
     if not L: log("nothing left"); break
     j = L[0]; TRY[j["n"]] = TRY.get(j["n"], 0) + 1
     try: P = one(j)
@@ -72,5 +74,5 @@ while time.time() < END - 1200:
     else: n_ok += 1; bad = 0
     log("done", n_ok, "try", TRY[j["n"]], P); note([j["n"], n_ok, P])
     if bad >= 4: note("four in a row failed: phone restart"); reboot()
-    elif bad: adb("shell", f"am force-stop {PK}"); time.sleep(5)
+    elif bad and P["why"] != "wrong pace": adb("shell", f"am force-stop {PK}"); time.sleep(5)
 log("finished", n_ok); note("finished"); sh(A + "emu kill", 20)
