@@ -1,0 +1,67 @@
+# records the approved scripts with the app's own Read aloud button. List and results are private Drive files; this log shows only counts.
+import os
+HERE = os.path.dirname(os.path.abspath(__file__)); V = open(HERE + "/vlogin.py", encoding="utf-8").read()
+exec(V[:V.index('PAGE = """')]); exec(V[V.index("def ui_():"):V.index("def login(")])
+import html, array, imageio_ffmpeg
+NUM = int(os.environ["NUM"]); OF = int(os.environ["OF"]); END = time.time() + 60 * int(os.environ.get("MINUTES", "300")); FF = imageio_ffmpeg.get_ffmpeg_exe()
+fetch("vrec_jobs.json", W + "jobs.json"); JB = json.load(open(W + "jobs.json", encoding="utf-8")); OUT = JB["folder"]
+def have():
+    r, t = set(), None
+    while True:
+        q = D._ex(D.d.files().list(q=f"'{OUT}' in parents and trashed=false", pageSize=1000, pageToken=t, fields="nextPageToken,files(name)")); r |= {f["name"] for f in q["files"]}; t = q.get("nextPageToken")
+        if not t: return r
+def up(p, n): D.d.files().create(body={"name": n, "parents": [OUT]}, media_body=MediaFileUpload(p), fields="id").execute(num_retries=5)
+nrm = lambda a: " ".join(a.replace("\u200c", "").replace("\u200b", "").replace("\u200d", "").split())
+texts = lambda x: [html.unescape(z) for z in re.findall(r'(?:text|content-desc)="([^"]*)"', x)]
+def listen(tap, most):   # starts the recording, presses Read aloud, ends 4 s after the voice has stopped
+    b = []; t0 = time.time(); on = 0; last = 0; fm = pb.AudioFormat(samplingRate=44100, channels=pb.AudioFormat.Stereo, format=pb.AudioFormat.AUD_FMT_S16); call = ST.streamAudio(fm, timeout=most + 30); pressed = False
+    try:
+        for p in call:
+            b.append(p.audio); now = time.time()
+            if not pressed and now - t0 > 1: threading.Thread(target=tap, daemon=True).start(); pressed = True
+            a = array.array("h"); a.frombytes(p.audio[:len(p.audio) // 2 * 2]); v = max((abs(z) for z in a[::40]), default=0)
+            if v > 400: on = on or now; last = now
+            if (on and now - last > 4) or (not on and now - t0 > 25) or now - t0 > most: break
+    finally: call.cancel()
+    return b"".join(b), round(last - on, 1) if on else 0, bool(on and time.time() - last > 3.5)
+def one(j):
+    T = j["t"]; P = {"why": ""}; press(ui_(), ["New chat"]); b = []
+    for _ in range(12):
+        time.sleep(2.5); x = ui_()
+        if "responding" in x: press(x, ["Wait"]); continue
+        if "Turn on notifications" in x: press(x, ["Close sheet"]); continue
+        b = boxes(x) or [(m[0], m[1]) for m in re.finditer(r'<node [^>]*text="(?:Ask Meta AI…|Reply…)"[^>]*bounds="([^"]+)"[^>]*>', x)]
+        if b: break
+    if not b: P["why"] = "no box"; P["login"] = bool(re.search(r"Log in or create|Get started with Meta AI|Password", x)); return P
+    adb("shell", "input", "tap", *mid(b[-1][1])); time.sleep(1.2)
+    ST.setClipboard(pb.ClipData(text="Reply with exactly the text below, word for word. Do not add, remove or change anything.\n\n" + T), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(1.5)
+    if not press(ui_(), ["Send"]): P["why"] = "no send"; return P
+    c = []
+    for _ in range(22):
+        time.sleep(3); x = ui_(); c = texts(x)
+        if "Read aloud" in c: break
+    if "Read aloud" not in c: P["why"] = "no button"; j_ = " ".join(c); P["limit"] = bool(re.search(r"limit|try again later|too many", j_, re.I)); return P
+    P["same"] = any(nrm(z) == nrm(T) for z in c); m = re.findall(r'content-desc="Read aloud"[^>]*bounds="([^"]+)"', x)
+    snd, sec, ended = listen(lambda: adb("shell", "input", "tap", *mid(m[-1])), 240); w = len(T.split()); P.update(sec=sec, ended=ended, words=w)
+    if not sec or not ended or sec < w * .22: P["why"] = "sound short or cut"; return P
+    P["snd"] = snd; return P
+log("list", len(JB["jobs"])); bad = 0; n_ok = 0; todo = [j for j in JB["jobs"]]; TRY = {}
+mine = lambda H: [j for j in sorted(todo, key=lambda j: (j["pri"], j["n"])) if j["n"] + ".mp3" not in H and TRY.get(j["n"], 0) < 3]
+while time.time() < END - 300:
+    H = have(); L = mine(H); L = [j for i, j in enumerate(sorted(todo, key=lambda j: (j["pri"], j["n"]))) if i % OF == NUM - 1 and j in L] or L[(NUM - 1) * max(1, len(L) // OF):][:1] or L[:1]   # own share first, then help the others
+    if not L: log("nothing left"); break
+    for j in L[:12]:
+        if time.time() > END - 300: break
+        TRY[j["n"]] = TRY.get(j["n"], 0) + 1
+        try: P = one(j)
+        except Exception as e: P = {"why": type(e).__name__}
+        snd = P.pop("snd", None)
+        if snd and (P["same"] or TRY[j["n"]] >= 2):
+            r = subprocess.run([FF, "-v", "error", "-y", "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", "-", "-ac", "1", "-b:a", "160k", W + "x.mp3"], input=snd)
+            up(W + "x.mp3", j["n"] + ".mp3"); open(W + "x.json", "w").write(json.dumps({**P, "h": j["h"], "at": time.time(), "num": NUM})); up(W + "x.json", j["n"] + ".json"); n_ok += 1; bad = 0
+        else: bad += 1
+        log("done", n_ok, "try", TRY[j["n"]], P)
+        if P.get("login"): log("signed out: stop"); sh(A + "emu kill", 20); sys.exit(0)
+        if P.get("limit"): log("Meta says slow down: rest 10 min"); time.sleep(600)
+        elif bad >= 3: sh(A + f"shell am force-stop {PK}"); time.sleep(2); sh(A + f"shell monkey -p {PK} -c android.intent.category.LAUNCHER 1"); time.sleep(12); bad = 0
+log("finished", n_ok); sh(A + "emu kill", 20)
