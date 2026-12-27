@@ -57,9 +57,9 @@ if __name__=='__main__':
     S._refresh(True); threading.Thread(target=keeper,daemon=True).start(); POOL_=TPX(120)
     while True:
         try:
-            W=json.load(open(LF,encoding='utf-8')); al=[n for n in W if W[n].get('end')=='PASS' and W[n].get('ver')==4]; td=[n for n in al if n not in fi_RUN and not (fi_W.get(n,{}).get('ver')==fi_V and fi_W[n]['h']==fi_h(W[n]))]
-            td.sort(key=lambda n:'put' not in W[n]); log('FINAL new',len(td),'running',len(fi_RUN),'of',len(al))
-            for n in td: fi_RUN.add(n); POOL_.submit(fi_safe,n,W[n])
+            fi_P=json.load(open(LF,encoding='utf-8')); al=[n for n in fi_P if fi_P[n].get('end')=='PASS' and fi_P[n].get('ver')==4]; td=[n for n in al if n not in fi_RUN and not (fi_W.get(n,{}).get('ver')==fi_V and fi_W[n]['h']==fi_h(fi_P[n]))]
+            td.sort(key=lambda n:'put' not in fi_P[n]); log('FINAL new',len(td),'running',len(fi_RUN),'of',len(al))
+            for n in td: fi_RUN.add(n); POOL_.submit(fi_safe,n,fi_P[n])
         except SystemExit: raise
         except Exception as e: log('FINAL loop',type(e).__name__,str(e)[:120])
         time.sleep(60)
