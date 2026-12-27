@@ -173,19 +173,21 @@ def la_put(P):   # accepted lines only: {name:{line:[old,new]}}
         pas=la_W.get(n,{}); D['tr'].update(g); D['lang28']=dict(at=time.strftime('%F %T'),lines=sorted(set((D.get('lang28') or {}).get('lines',[]))|set(g))); open(f+'.t','w',encoding='utf-8').write(json.dumps(D,ensure_ascii=False,indent=0)); os.replace(f+'.t',f)
         if pas.get('end')=='PASS' and set(pas['new'])==set(c) and all(D['tr'][k].strip()==pas['new'][k] for k in c): la_save(n,{**pas,'h':la_h(D),'put':time.strftime('%F %T')})
         log(n,'LANG PUT lines',len(g),'of',len(c))
+la_RUN=set()
 def la_safe(n):
     try: la_one(n)
     except SystemExit: raise
     except Exception as e: log(n,'LA error',type(e).__name__,str(e)[:120])
+    finally: la_RUN.discard(n)
 if __name__=='__main__':
     S._refresh(True); threading.Thread(target=keeper,daemon=True).start()
+    POOL_=TPX(150)   # a script joins as soon as it is on the list; nobody waits for the slowest one
     while True:
         try:
-            c=la_ctl().get('lang') or {}; la_put(c.get('put') or {}); al=[f'{i}_{l}' for i in c.get('ids',[]) for l in la_NM if os.path.exists(O+f'{i}_{l}.json')]
-            T_=[n for n in al if not (la_W.get(n,{}).get('ver')==4 and la_W[n]['h']==la_h(json.load(open(O+n+'.json',encoding='utf-8'))))]
-            log('LANG to do',len(T_),'of',len(al),'pass',sum(la_W.get(n,{}).get('end')=='PASS' and la_W[n].get('ver')==4 for n in al))
-            if T_:
-                with TPX(150) as X: list(X.map(la_safe,T_))
+            c=la_ctl().get('lang') or {}; la_put({n:x for n,x in (c.get('put') or {}).items() if n not in la_RUN}); al=[f'{i}_{l}' for i in c.get('ids',[]) for l in la_NM if os.path.exists(O+f'{i}_{l}.json')]
+            T_=[n for n in al if n not in la_RUN and not (la_W.get(n,{}).get('ver')==4 and la_W[n]['h']==la_h(json.load(open(O+n+'.json',encoding='utf-8'))))]
+            log('LANG new',len(T_),'running',len(la_RUN),'of',len(al),'pass',sum(la_W.get(n,{}).get('end')=='PASS' and la_W[n].get('ver')==4 for n in al))
+            for n in T_: la_RUN.add(n); POOL_.submit(la_safe,n)
         except SystemExit: raise
         except Exception as e: log('LANG loop',type(e).__name__,str(e)[:120])
         time.sleep(60)
