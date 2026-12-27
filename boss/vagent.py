@@ -49,20 +49,30 @@ def heal(x):   # 27 Dec: a take with a few tiny stops (under 40 ms) is good spee
 def trim(x):
     m = np.abs(x.reshape(-1, 2)[:, 0].astype(int)); k = 2205; L = np.array([m[i:i + k].max(initial=0) > 300 for i in range(0, len(m), k)]); w = np.where(L)[0]
     return x[max(0, w[0] * k - 6000) * 2:(w[-1] + 1) * k * 2 + 12000 * 2] if len(w) else x[:0]
+WARM = {"te": "నమస్కారం.", "hi": "नमस्ते.", "ta": "வணக்கம்.", "kn": "ನಮಸ್ಕಾರ.", "en": "Hello."}
+def unwarm(x):   # 28 Dec: the app often blurs its first word, so on phone 2 it says one greeting first; cut it off at the first pause (None = no clear pause)
+    m = np.abs(x.reshape(-1, 2)[:, 0].astype(int)); k = 882; q = [m[i:i + k].max(initial=0) <= 300 for i in range(0, min(len(m), 44100 * 5), k)]; on = q.index(False) if False in q else 0; i = on + 12
+    while i < min(len(q), on + 125):
+        n = i
+        while n < len(q) and q[n]: n += 1
+        if n - i >= 12: return x[max(0, n * k - 6000) * 2:]
+        i = max(n, i + 1)
+    return None
 def one(j):
     P = {"why": "", "words": len(j["t"].split())}; front(); x = ui_()
     if not incall(x):
         P["new call"] = True
         if not (opencall() or opencall()): P["why"] = "call did not open"; shot("nocall"); return P
-    typed = lambda z: any("last line." in n for n, _ in boxes(z)) or z.count("last line.") > x.count("last line."); adb("shell", "input", "tap", "131", "715"); time.sleep(3); ST.setClipboard(pb.ClipData(text=j["t"] + JB["prompt"].replace("{L}", j["lang"])), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(2)
+    typed = lambda z: any("last line." in n for n, _ in boxes(z)) or z.count("last line.") > x.count("last line."); adb("shell", "input", "tap", "131", "715"); time.sleep(3); ST.setClipboard(pb.ClipData(text=(WARM[j["l"]] + "\n\n" if NUM == 2 and j["l"] in WARM else "") + j["t"] + JB["prompt"].replace("{L}", j["lang"])), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(2)
     if not typed(ui_()): P["why"] = "not typed"; shot("nottyped"); adb("shell", f"am force-stop {PK}"); return P
     R = rec_on(); P["talking"] = still(R, 2.5, 25, 3); R["seen"] = R["last"] = 0; R["b"].clear(); adb("shell", "input keyevent 66 3")   # 28 Dec: after a part the voice asks "what next?" in English: let it finish, keep only the sound after the text is sent
-    end = still(R, 4.5, 90 + P["words"] * 1.1, 45); x = trim(rec_off(R)); sec = len(x) / 88200; P.update(sec=round(sec, 1), ended=end, holes=holes(x) if len(x) else 0)
+    end = still(R, 4.5, 90 + P["words"] * 1.1, 45); x = trim(rec_off(R)); w = unwarm(x) if NUM == 2 and j["l"] in WARM and len(x) else x; P["warm"] = NUM == 2 and w is not None; x = x if w is None else w; sec = len(x) / 88200; P.update(sec=round(sec, 1), ended=end, holes=holes(x) if len(x) else 0)
     if P["holes"]:
         x2, k = heal(x)
         if k: P["closed"] = k; x = x2; P["holes"] = holes(x)
     if not end or sec < P["words"] * .3 or sec > P["words"] * 1.05 + 15: P["why"] = "short, cut or too long"; shot("nosound")
     elif P["holes"] > 1: P["why"] = "glitches"
+    if w is None: P["why"] = P["why"] or "no pause after the greeting"
     ref = JB.get("cps", {}).get(j["l"]); P["cps"] = round(len(j["t"]) / max(1, sec), 1)   # letters per second: far too slow means it spoke other words, too fast means it left some out
     if not P["why"] and ref and not ref * .8 < P["cps"] < ref * 1.3: P["why"] = "wrong pace"
     P["snd"] = x; return P
