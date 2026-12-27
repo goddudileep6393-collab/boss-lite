@@ -3,7 +3,8 @@ exec(open('tr/num.py',encoding='utf-8').read().split("\nif __name__=='__main__':
 import collections, hashlib
 SIZE=50
 # 27 Dec phone test: the app reads plain numbers, years, decimals and % rightly; only these forms were read wrongly or are doubtful
-RISK=re.compile(r'[₹£$€]|(?<![A-Za-z])Rs\.?\s?\d|(?:రూ|रु|ரூ|ರೂ|രൂ)\.\s?\d|(?<!\d)\d{1,2}:\d{2}(?!\d)|(?<!\d)\d+/\d+(?!\d)|(?<![\d,])\d{1,2},[1-9]\d\d(?![\d,])|(?<!\d)\d{4}\s?[-–]\s?\d{2}(?:\d\d)?(?!\d)|\d\.\d\d|°|\d\s?[+=×÷]\s?\d')
+# 27 Dec 22:50: the live voice agent read 1900 as 1800 in Tamil, so every line with a digit gets checked number words again
+RISK=re.compile(r"[₹£$€]|\d")
 PCT=re.compile(r'\d\s?%')   # Tamil: the word for % was not clear
 risky=lambda l,t:bool(RISK.search(t or '') or l=='ta' and PCT.search(t or ''))
 def pending():
