@@ -36,6 +36,17 @@ def note(x):   # a small private status file, so that trouble is seen while the 
         if NID[0]: D.d.files().update(fileId=NID[0], media_body=m).execute()
         else: NID[0] = D.d.files().create(body={"name": f"zz_status_{NUM}.json", "parents": [OUT]}, media_body=m, fields="id").execute()["id"]
     except Exception as e: log("note", type(e).__name__)
+def shot(tag):   # private picture of the phone when something is wrong
+    try:
+        p = adb("exec-out", "screencap", "-p"); im = Image.open(io.BytesIO(p)).convert("RGB"); im.thumbnail((540, 1200)); im.save(W + "s.jpg", quality=70); up(W + "s.jpg", f"zz_shot_{NUM}_{tag}_{time.strftime('%H%M%S')}.jpg")
+    except Exception as e: log("shot", type(e).__name__)
+SHOTS = [0]
+def tapread():   # reads the screen again each time, so the press lands on the button
+    m = re.findall(r'content-desc="Read aloud"[^>]*bounds="([^"]+)"', ui_())
+    if m: adb("shell", "input", "tap", *mid(m[-1])); P_["taps"].append(m[-1])
+    else: P_["taps"].append("gone")
+    if SHOTS[0] < 6: SHOTS[0] += 1; threading.Timer(3, shot, ["tap"]).start()
+P_ = {}
 def one(j):
     T = j["t"]; P = {"why": ""}; press(ui_(), ["New chat"]); b = []
     for _ in range(12):
@@ -54,8 +65,8 @@ def one(j):
         if "Read aloud" in c: break
     if "Read aloud" not in c: P["why"] = "no button"; P["same"] = any(nrm(z) == nrm(T) for z in c); P["seen"] = [z[:40] for z in c if z][-12:]; j_ = " ".join(z for z in c if len(z) < 200); P["limit"] = bool(re.search(r"limit|try again later|too many", j_, re.I)); return P
     P["same"] = any(nrm(z) == nrm(T) for z in c); m = re.findall(r'content-desc="Read aloud"[^>]*bounds="([^"]+)"', x)
-    snd, sec, ended, again = listen(lambda: adb("shell", "input", "tap", *mid(m[-1])), 240); w = len(T.split()); P.update(sec=sec, ended=ended, words=w, again=again)
-    if not sec or not ended or sec < w * .22: P["why"] = "sound short or cut"; return P
+    P_["taps"] = P["taps"] = []; snd, sec, ended, again = listen(tapread, 240); w = len(T.split()); P.update(sec=sec, ended=ended, words=w, again=again)
+    if not sec or not ended or sec < w * .22: P["why"] = "sound short or cut"; P["seen"] = [z[:40] for z in texts(ui_()) if z][-14:]; shot("nosound"); return P
     P["snd"] = snd; return P
 log("list", len(JB["jobs"])); note("ready"); bad = 0; n_ok = 0; todo = [j for j in JB["jobs"]]; TRY = {}
 mine = lambda H: [j for j in sorted(todo, key=lambda j: (j["pri"], j["n"])) if j["n"] + ".mp3" not in H and TRY.get(j["n"], 0) < 3]
