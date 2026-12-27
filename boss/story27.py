@@ -104,7 +104,11 @@ def st_fix(r):
         drop=[]
         for a,b,w,i_ in re.findall(r'(?m)^\W*DROP\W*\|\W*(HOOK|M\d+)\W+(HOOK|M\d+)\W*\|\s*(.*?)\s*\|\s*(.*?)\s*$',th):
             if a in K and b in K and st_num(b)-st_num(a)>=5: drop.append([a,b,'THREAD LOST',f'the film leaves its thread and talks about {w}. Idea: {i_}'])
-    P=st_places(r); rec=dict(thread=thread,end=end,drop=drop)
+    # 27 Dec: a "thread lost" remark of up to 20 lines, made only by the thread reader, in a film that both story readers liked (none under 7, average 8) and where neither named a place there, is true history or explanation (half of the repairs ended "keep", the others were decoration): no repair chats for it
+    fl_=[z.get('flow') or 0 for z in R[r]['v'].values()]; near=lambda d:any(st_num(q[0])<=st_num(d[1])+1 and st_num(d[0])<=st_num(q[1])+1 for z in R[r]['v'].values() for q in z['faults'])
+    if min(fl_)>=7 and sum(fl_)/2>=8: soft=[d for d in drop if st_num(d[1])-st_num(d[0])<20 and not near(d)]; drop=[d for d in drop if d not in soft]
+    else: soft=[]
+    P=st_places(r); rec=dict(thread=thread,end=end,drop=drop,soft=soft)
     two=lambda lo,hi:all(any(lo<=st_num(f[0])<=hi for f in z['faults'] if [f[0],f[1]] in [[p[0],p[1]] for p in P]) for z in R[r]['v'].values())
     P=sorted(P+drop+([[K[-5],K[-1],'ENDING','the ending does not come back to what the film followed: '+thread]] if end=='NO' and len(K)>8 else []),key=lambda f:st_num(f[0]))
     if not P:
