@@ -125,6 +125,7 @@ def la_one(n):
         sc=[v[1] for v in V]; must=la_must(l,en,T); first=first or sc; hit={}
         for F,_ in V:
             for k,kd,w,b in F: hit.setdefault(k,[]).append((kd,w,b))
+        both={k for k in hit if sum(any(f[0]==k and f[1] in('MEANING','UNCLEAR') for f in F) for F,_ in V)>1}   # two different readers call this line wrong or unclear
         hard={k for k,z in hit.items() if any(x[0] in('MEANING','UNCLEAR') for x in z) or len(z)>1}; R_.append(dict(score=sc,faults={k:z for k,z in hit.items()},must=must))
         if not must and min(sc)>=8 and not (hard-keep) and (rnd>1 or not (set(hit)-keep)): la_save(n,dict(ver=4,h=h,end='PASS',first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG PASS',first,'->',sc,'lines',sum(T[k]!=T0[k] for k in K)); return
         if rnd==4: break
@@ -162,6 +163,10 @@ def la_one(n):
             if not why_: break
             note='\n\nAN EARLIER TRY WAS NOT ACCEPTED:\n'+'\n'.join(why_)
         T.update(ok_)
+        # 27 Dec: every fresh reader names other small lines, so asking for a film without any remark never ends. From the second reading on: both readers give 8 or more,
+        # no line is called wrong by both, and EVERY named line was repaired or cleared by the blind judge -> the film passes without one more full reading.
+        if rnd>=2 and min(sc)>=8 and not both and not [k for k in todo if k not in ok_] and not la_must(l,en,T):
+            la_save(n,dict(ver=4,h=h,end='PASS',settled=sorted(todo,key=K.index),first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG PASS',first,'->',sc,'lines',sum(T[k]!=T0[k] for k in K),'settled',len(todo)); return
     la_save(n,dict(ver=4,h=h,end='READ',first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},open=sorted((hard-keep)|set(must),key=K.index),rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG READ',first,'->',sc,'open',len((hard-keep)|set(must)))
 def la_ctl():
     z=S._ex(S.d.files().list(q=f"name='sign_ctl.json' and '{S.folder}' in parents and trashed=false",pageSize=1,fields='files(id)'))['files']; return json.loads(S.d.files().get_media(fileId=z[0]['id']).execute()) if z else {}
