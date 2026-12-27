@@ -175,8 +175,8 @@ def la_put(P):   # accepted lines only: {name:{line:[old,new]}}
         f=O+n+'.json'; D=json.load(open(f,encoding='utf-8')); g={k:x[1] for k,x in c.items() if (D['tr'].get(k) or '').strip()==x[0].strip()!=x[1].strip()}
         if not g: continue
         if not os.path.exists(la_OLD+n+'.json'): open(la_OLD+n+'.json','w',encoding='utf-8').write(json.dumps(D,ensure_ascii=False))
-        pas=la_W.get(n,{}); D['tr'].update(g); D['lang28']=dict(at=time.strftime('%F %T'),lines=sorted(set((D.get('lang28') or {}).get('lines',[]))|set(g))); open(f+'.t','w',encoding='utf-8').write(json.dumps(D,ensure_ascii=False,indent=0)); os.replace(f+'.t',f)
-        if pas.get('end')=='PASS' and set(pas['new'])==set(c) and all(D['tr'][k].strip()==pas['new'][k] for k in c): la_save(n,{**pas,'h':la_h(D),'put':time.strftime('%F %T')})
+        pas=la_W.get(n,{}); same_=pas.get('h')==la_h(D); D['tr'].update(g); D['lang28']=dict(at=time.strftime('%F %T'),lines=sorted(set((D.get('lang28') or {}).get('lines',[]))|set(g))); open(f+'.t','w',encoding='utf-8').write(json.dumps(D,ensure_ascii=False,indent=0)); os.replace(f+'.t',f)
+        if pas.get('end')=='PASS' and same_: la_save(n,{**pas,'h':la_h(D),'put':time.strftime('%F %T')})
         log(n,'LANG PUT lines',len(g),'of',len(c))
 def note(t):   # 27 Dec: 30 silent chats in a row -> 5 minutes without new chats (was 15)
     with LK:
