@@ -85,6 +85,15 @@ def unit_ok(x, y):   # "25 crore" may become the word for crore in the same lang
         u = re.sub(r"\W+$", "", z.lower())
         if u not in UNIT or i == 0 or not DG.search(x[i - 1]) or not any(q in Y for q in UNIT[u]): return False
     return True
+PU = " ,.!?…;:—–-।'\"“”‘’"
+def nopun(s):   # marks at the edges of words do not count, the words do; a dash alone is no word
+    return " ".join(w for w in (z.strip(PU) for z in nrm(s.replace("…", "… ").replace("...", "… ")).split()) if w)
+def marks(s): return {m: s.count(m) for m in "?!…,."}
+def punok(T, g):   # the app may change marks and numbers, never a word; questions stay questions
+    f, o = numok(nopun(T), nopun(g))
+    if not f and g.count("?") < T.count("?"): f = "question mark lost"
+    if not f and re.search(r"[!?…]\s*[!?]{2,}", g): f = "marks doubled"
+    return f, o
 def numok(T, g):   # the app may only turn numbers and symbols into words: every other word must stay, in the same order. Gives (fault, list of changes)
     import difflib
     a, b = nrm(T).split(), nrm(g).split(); out = []
@@ -126,8 +135,8 @@ def one(j):
         if m and int(mid(m[-1])[1]) < 1900: break
         if m or any(nrm(z) == nrm(T) for z in c): P["same"] = P.get("same") or any(nrm(z) == nrm(T) for z in c); down()   # a long answer hides the button below
     if j.get("ask"):
-        P["got"] = got[-4:]; R_ = [numok(T, z) for z in got]; k_ = [n for n, z in enumerate(R_) if not z[0]]
-        if k_: P["same"] = True; P["pairs"] = R_[k_[-1]][1]; P["got"] = [got[k_[-1]]]; T = got[k_[-1]]
+        P["got"] = got[-4:]; R_ = [(punok if j.get("pun") else numok)(T, z) for z in got]; k_ = [n for n, z in enumerate(R_) if not z[0]]
+        if k_: P["same"] = True; P["pairs"] = R_[k_[-1]][1]; P["marks"] = [marks(T), marks(got[k_[-1]])]; P["got"] = [got[k_[-1]]]; T = got[k_[-1]]
         elif "Read aloud" in c:
             if got and re.match(r"Sorry, I can.t", got[-1]): SKIP.add(j["n"])   # the app refuses this part: not asked again
             P["same"] = False; P["why"] = "words: " + (R_[-1][0] if R_ else "nothing read"); return P   # not recorded; asked again
