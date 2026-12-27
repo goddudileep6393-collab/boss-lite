@@ -4,6 +4,14 @@
 # Result = SUGGESTION in tr/lang28.json. A script changes only through sign_ctl.json lang.put (read and accepted lines), and only where the old line is still the same.
 import os,sys
 exec(open(os.path.dirname(os.path.abspath(__file__))+'/holes27.py',encoding='utf-8').read().split('\nFIRST=')[0])
+CAP=10   # 27 Dec: several programs share the 20 tabs of an account; each program counts only its own chats, so each one gets a part (10+5+5+9, a short queue is wanted)
+def pick(avoid=()):
+    while not os.path.exists(STOPF):
+        with LK:
+            c=[a for a in LIVE if OUT[a]<CAP and a not in avoid] or [a for a in LIVE if OUT[a]<CAP]
+            if c: a=min(c,key=lambda a:(OUT[a],random.random())); OUT[a]+=1; return a
+        time.sleep(10)
+    raise SystemExit
 STOPF=SP+'tr/STOP_LANG28'; LF=SP+'tr/lang28.json'; la_W=json.load(open(LF,encoding='utf-8')) if os.path.exists(LF) else {}; la_L=threading.Lock(); la_OLD=SP+'vp/lang_old/'; os.makedirs(la_OLD,exist_ok=True)
 la_NM={'te':'Telugu','hi':'Hindi','ta':'Tamil','kn':'Kannada','ml':'Malayalam'}; la_KIND='MEANING|UNCLEAR|ORDER|STYLE|WORDS|NAME|SHIFT'
 la_BOOK={'te':'మరియు|యొక్క','hi':'तथा|एवं|किंतु|परंतु','ta':'மற்றும்','kn':'ಮತ್ತು ಅದು ಕೂಡ','ml':'എന്നിരുന്നാലും'}   # words nobody says when talking

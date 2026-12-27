@@ -2,6 +2,7 @@
 # Two independent readers judge EVERY changed line of a passed file. Result only in tr/final28.json; no script is changed here.
 import os
 exec(open(os.path.dirname(os.path.abspath(__file__))+'/lang28.py',encoding='utf-8').read().split("\nif __name__=='__main__':")[0])
+CAP=5
 STOPF=SP+'tr/STOP_FINAL28'; FF=SP+'tr/final28.json'; fi_W=json.load(open(FF,encoding='utf-8')) if os.path.exists(FF) else {}; fi_L=threading.Lock(); fi_V=2; fi_RUN=set()
 fi_TOP='''TEXT ONLY, no image or video.
 You are the last {L} proofreader of a teaching film before the voice is recorded. After you nobody checks it. The student HEARS each line once. Each line: name | English meaning | {L} line that is spoken. A sentence may run over two or three lines, and words may stand in the line just before or after inside the same sentence; that is fine. The everyday spoken style is wanted. English exam terms in English letters are wanted.

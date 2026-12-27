@@ -2,6 +2,7 @@
 # Two workers see each doubtful line with 2 to 4 unnamed versions in a different order. Result only in tr/choose28.json; no script is changed here.
 import os
 exec(open(os.path.dirname(os.path.abspath(__file__))+'/final28.py',encoding='utf-8').read().split("\nif __name__=='__main__':")[0])
+CAP=5
 STOPF=SP+'tr/STOP_CHOOSE28'; HF=SP+'tr/choose28.json'; ch_W=json.load(open(HF,encoding='utf-8')) if os.path.exists(HF) else {}; ch_L=threading.Lock(); ch_V=1; ch_RUN=set()
 ch_P='''TEXT ONLY, no image or video.
 You are the last {L} editor of a teaching film for students in India. The student HEARS each line once. For some lines there are several versions, written by different people. Decide which one is recorded. For every place you see the English meaning, the {L} line before, the versions, and the {L} line after.

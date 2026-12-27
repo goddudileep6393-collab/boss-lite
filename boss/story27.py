@@ -3,6 +3,14 @@
 # One worker writes, two others compare old and new without knowing which is which and check the facts. The result is a SUGGESTION (tr/story27.json): read before use, no script is changed here.
 import os,sys
 exec(open(os.path.dirname(os.path.abspath(__file__))+'/holes27.py',encoding='utf-8').read().split('\nFIRST=')[0])
+CAP=9   # 27 Dec: several programs share the 20 tabs of an account; each program counts only its own chats, so each one gets a part (10+5+5+9, a short queue is wanted)
+def pick(avoid=()):
+    while not os.path.exists(STOPF):
+        with LK:
+            c=[a for a in LIVE if OUT[a]<CAP and a not in avoid] or [a for a in LIVE if OUT[a]<CAP]
+            if c: a=min(c,key=lambda a:(OUT[a],random.random())); OUT[a]+=1; return a
+        time.sleep(10)
+    raise SystemExit
 STOPF=SP+'tr/STOP_STORY27'; SF=SP+'tr/story27.json'; st_W=json.load(open(SF,encoding='utf-8')) if os.path.exists(SF) else {}; L3=threading.Lock()
 st_words=lambda t:__import__('collections').Counter(w for w in re.findall(r"[a-z]{4,}",t.lower().replace("'s",'')) if w not in {'that','this','with','from','they','them','their','have','must','will','what','when','then','than','into','only','also','were','been','more','which','there','would','could','asks','asked','says','said','tells','told'})
 def st_pasted(o,n):   # the same word stuck onto line after line
