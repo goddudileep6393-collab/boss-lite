@@ -48,9 +48,16 @@ def note(x):   # a small private status file, so that trouble is seen while the 
     except Exception as e: log("note", type(e).__name__)
 def shot(tag):   # private picture of the phone when something is wrong
     try:
-        p = adb("exec-out", "screencap", "-p"); im = Image.open(io.BytesIO(p)).convert("RGB"); im.thumbnail((540, 1200)); im.save(W + "s.jpg", quality=70); up(W + "s.jpg", f"zz_shot_{NUM}_{tag}_{time.strftime('%H%M%S')}.jpg")
+        p = ST.getScreenshot(pb.ImageFormat(format=pb.ImageFormat.PNG), timeout=20).image; im = Image.open(io.BytesIO(p)).convert("RGB"); im.thumbnail((540, 1200)); im.save(W + "s.jpg", quality=70); up(W + "s.jpg", f"zz_shot_{NUM}_{tag}_{time.strftime('%H%M%S')}.jpg")
     except Exception as e: log("shot", type(e).__name__)
-SHOTS = [0]
+SHOTS = [0]; NB = [0]
+def health():   # machine and phone load, so that a slow phone can be explained
+    def cpu(): return [int(z) for z in open("/proc/stat").readline().split()[1:9]]
+    a = cpu(); time.sleep(2); b = [y - x for x, y in zip(a, cpu())]; t = max(1, sum(b)); o = {"cpu": re.search(r"model name\s*: (.*)", open("/proc/cpuinfo").read())[1][:40], "n": os.cpu_count(), "idle%": round(100 * b[3] / t), "steal%": round(100 * b[7] / t), "load": open("/proc/loadavg").read()[:14], "hung reads": UIT[0]}
+    t0 = time.time(); o["ui"] = len(re.findall("<node", ui_())); o["ui s"] = round(time.time() - t0, 1)
+    try: o["top"] = [" ".join(l.split()[8:12]) for l in adb("shell", "top -b -n 1 -m 6 | tail -6", t=20).decode("utf-8", "replace").splitlines()]
+    except Exception as e: o["top"] = type(e).__name__
+    return o
 def reboot():   # a frozen phone: put the saved phone back and start this program again with the time that is left
     n = int(os.environ.get("REBOOTS", "0")) + 1
     if n > 8: log("too many phone restarts: stop"); sh(A + "emu kill", 20); sys.exit(1)
@@ -92,7 +99,7 @@ def one(j):
         if "Turn on notifications" in x: press(x, ["Close sheet"]); continue
         b = boxes(x) or [(m[0], m[1]) for m in re.finditer(r'<node [^>]*text="(?:Ask Meta AI…|Reply…)"[^>]*bounds="([^"]+)"[^>]*>', x)]
         if b: break
-    if not b: P["why"] = "no box"; P["login"] = bool(re.search(r"Log in or create|Get started with Meta AI|Password", x)); return P
+    if not b: P["why"] = "no box"; P["seen"] = [z[:40] for z in texts(x) if z][:14]; NB[0] += 1; NB[0] <= 4 and shot("nobox"); P["login"] = bool(re.search(r"Log in or create|Get started with Meta AI|Password", x)); return P
     adb("shell", "input", "tap", *mid(b[-1][1])); time.sleep(1.2)
     ST.setClipboard(pb.ClipData(text=j.get("ask", "Reply with exactly the text below, word for word. Do not add, remove or change anything.\n\n") + T), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(1.5)
     for k_ in range(5):
@@ -119,8 +126,8 @@ def one(j):
     P_["taps"] = P["taps"] = []; snd, sec, ended, again = listen(tapread, 240); w = len(T.split()); P.update(sec=sec, ended=ended, words=w, again=again)
     if not sec or not ended or sec < w * .22 or sec > w * .9 + 6: P["why"] = "sound short, cut or too long"; P["seen"] = [z[:40] for z in texts(ui_()) if z][-14:]; shot("nosound"); return P
     P["snd"] = snd; return P
-sh(A + "shell settings put global hide_error_dialogs 1"); sh(A + "shell settings put secure anr_show_background 0"); log("list", len(JB["jobs"])); note("ready"); bad = 0; row = 0; n_ok = 0; todo = [j for j in JB["jobs"]]; TRY = {}
-mine = lambda H: [j for j in sorted(todo, key=lambda j: (j["pri"], j["n"])) if j["n"] + ".mp3" not in H and TRY.get(j["n"], 0) < 3]
+[sh(A + f"shell settings put global {z} 0") for z in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale")]; sh(A + "shell settings put global hide_error_dialogs 1"); sh(A + "shell settings put secure anr_show_background 0"); log("list", len(JB["jobs"])); note("ready"); H_ = health(); log("health", H_); note(H_); bad = 0; row = 0; n_ok = 0; todo = [j for j in JB["jobs"]]; TRY = {}; SKIP = set()
+mine = lambda H: [j for j in sorted(todo, key=lambda j: (j["pri"], j["n"])) if j["n"] + ".mp3" not in H and TRY.get(j["n"], 0) < 3 and j["n"] not in SKIP]
 while time.time() < END - 300:
     try: fetch("vrec_jobs.json", W + "jobs2.json"); todo = json.load(open(W + "jobs2.json", encoding="utf-8"))["jobs"]   # the newest list, about every 15 minutes
     except Exception as e: log("list kept", type(e).__name__)
@@ -137,9 +144,10 @@ while time.time() < END - 300:
             r = subprocess.run([FF, "-v", "error", "-y", "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", "-", "-ac", "1", "-b:a", "160k", W + "x.mp3"], input=snd)
             up(W + "x.mp3", j["n"] + ".mp3"); open(W + "x.json", "w").write(json.dumps({**P, "h": j["h"], "at": time.time(), "num": NUM})); up(W + "x.json", j["n"] + ".json"); n_ok += 1; bad = 0; row = 0
         else: bad += 1; row += 1
+        if P.get("why", "").startswith("sound short") and P.get("words") and (P["sec"] < P["words"] * .1 or P["sec"] > P["words"]): SKIP.add(j["n"])   # refused or read very slowly: it is the same on every phone
         log("done", n_ok, "try", TRY[j["n"]], {k: v for k, v in P.items() if k not in ("got", "pairs")}); note([j["n"], n_ok, TRY[j["n"]], P])
         if P.get("login"): log("signed out: stop"); sh(A + "emu kill", 20); sys.exit(0)
         if P.get("limit"): log("Meta says slow down: rest 10 min"); time.sleep(600)
-        elif row >= 5: reboot()
+        elif row >= 5: H_ = health(); log("health", H_); note(H_); reboot()
         elif bad >= 3 or P.get("stuck"): sh(A + f"shell am force-stop {PK}"); time.sleep(2); sh(A + f"shell monkey -p {PK} -c android.intent.category.LAUNCHER 1"); time.sleep(12); bad = 0
 log("finished", n_ok); sh(A + "emu kill", 20)
