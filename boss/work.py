@@ -141,6 +141,7 @@ for a_ in range(33,43):
 ACC_=[x for x in range(1,44) if x in CFGS]
 """)
     edit(SP + "/tr/keepw.py", "for a in ACC:\n                if n>=LIM", "for a in ACC_:\n                if n>=LIM")
+    edit(SP + "/tr/keepw.py", "idle_min=12,tabs=20)", "idle_min=12,tabs=20,quick=a in (3,9,15,21))")   # 27 Dec: shorter waits while sending, tested on 4 accounts first
     edit(SP + "/vp/autofix.py", "def busy(i): return ", "def busy(i): return False and ")
     for p in glob.glob(SP + "/vp/*.lock") + glob.glob(SP + "/tr/STOP*") + glob.glob(SP + "/vp/STOP*"): os.remove(p)
     env = MB + "/env"
@@ -278,6 +279,8 @@ P, tries = {}, {}
 def start(n, a):
     P[n] = (subprocess.Popen([sys.executable, "-u", *a], stdout=open(SP + f"/boss_logs/{n}.log", "a", encoding="utf-8"), stderr=subprocess.STDOUT, start_new_session=True), a)
 if stopped(): say("stop file present: nothing started"); sys.exit(0)
+rest_ = min(1200, float(os.environ.get("REST_UNTIL") or 0) - time.time())
+if rest_ > 0: say("rest goes on, minutes", round(rest_ / 60, 1)); time.sleep(rest_); T0 = time.time()
 for n, a in jobs(): start(n, a); say("started job", n); time.sleep(15)   # not all listing Drive in the same minute
 last = time.time()
 while time.time() - T0 < LIMIT and P:

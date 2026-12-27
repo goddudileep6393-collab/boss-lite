@@ -23,13 +23,13 @@ jobs:
           import json, os, urllib.request, datetime as d
           h = {"Authorization": "Bearer " + os.environ["GT"]}
           rs = json.load(urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{os.environ['GR']}/actions/workflows/text.yml/runs?status=completed&per_page=100", headers=h)))["workflow_runs"]
-          ok = "go=1"
+          ok = "go=1"; until = 0
           for r in rs:
               t = d.datetime.fromisoformat(r["updated_at"].replace("Z", "+00:00")); s = d.datetime.fromisoformat(r["run_started_at"].replace("Z", "+00:00"))
               if r["id"] != int(os.environ["RID"]) and (t - s).total_seconds() > 30 * 60:   # a real work run (skipped checks last ~30 s)
-                  if (d.datetime.now(d.timezone.utc) - t).total_seconds() < 20 * 60 and os.environ["EV"] == "schedule": ok = "go=0"
+                  until = int(t.timestamp()) + 20 * 60   # 27 Dec: the workers still rest 20 min, but the files are loaded during that time (saves about 20 min at every change)
                   break
-          print("rest check:", ok); open(os.environ["GITHUB_OUTPUT"], "a").write(ok + "\n")
+          print("rest check:", ok); open(os.environ["GITHUB_OUTPUT"], "a").write(ok + "\nuntil=" + str(until) + "\n")
           P
         env: {GT: "${{ github.token }}", GR: "${{ github.repository }}", RID: "${{ github.run_id }}", EV: "${{ github.event_name }}"}
       - if: steps.rest.outputs.go == '1'
@@ -38,6 +38,7 @@ jobs:
         run: python -u boss/work.py text
         env:
           RUN_MIN: ${{ inputs.run_min || '230' }}
+          REST_UNTIL: ${{ steps.rest.outputs.until }}
           PLAN: ${{ inputs.plan || '0' }}
           DRIVE_LANE: ${{ secrets.DRIVE_LANE }}
           GH143: ${{ secrets.GH143 }}
