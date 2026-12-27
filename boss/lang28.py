@@ -1,6 +1,6 @@
 # 27 Dec owner: every language matters; a script is voice ready only when ALL its languages pass. One script in one language at a time:
 # two readers name faults -> an editor repairs ONLY those lines -> code locks numbers and names -> a judge who does not know which is old compares -> a fresh reader says PASS or not. At most 3 rounds.
-# ONE CLIP PER LINE, the same clip under all languages (owner 27 Dec): what a line shows must be heard in that same line, and a line may not grow much longer than its clip.
+# ONE CLIP PER LINE, the same clip under all languages (owner 27 Dec): a small move to the next or previous line INSIDE one sentence is fine (owner 27 Dec: a little is no problem, natural speech first); never into another sentence, never two lines away; a line may not grow much longer than its clip.
 # Result = SUGGESTION in tr/lang28.json. A script changes only through sign_ctl.json lang.put (read and accepted lines), and only where the old line is still the same.
 import os,sys
 exec(open(os.path.dirname(os.path.abspath(__file__))+'/holes27.py',encoding='utf-8').read().split('\nFIRST=')[0])
@@ -36,7 +36,7 @@ ORDER = the words stand in English order, or an English picture-phrase was trans
 STYLE = the film changes between everyday spoken {L} and written, bookish {L}, or the respect form for the same person changes. The right style is the everyday spoken style that most of the film has. If one part of the film has the other style, name EVERY line of that part.
 WORDS = an ordinary English word where every {L} speaker uses the {L} word. Exam terms, names of laws, bodies, treaties and subjects must STAY in English, with their explanation.
 NAME = the same person, place or term is written in two ways in the film.
-SHIFT = one picture is shown for each line, the same picture in all languages. The person, object, place or action of the English line is not heard in this {L} line but in another line. (Small words, verb endings and joining words may stand in the neighbour line, that is no fault.)
+SHIFT = one picture is shown for each line, the same picture in all languages. SHIFT is a fault ONLY when the person, object, place or action of the English line is heard two or more lines away, or in another sentence. A small move to the line just before or after inside the same sentence is NO fault.
 Do not hunt for matters of taste. A line that is simply good stays. A good film has few faults or none.
 
 Answer only:
@@ -57,7 +57,7 @@ Write the marked lines again in natural {L}, as a good teacher SAYS it.
 - Digits stay digits. Exam terms, names of laws, bodies, treaties and subjects that are in English letters stay in English letters.
 - Same spelling of names, same respect form for each person and same everyday spoken style as most of the film.
 - Each line must join the line before and after it. 
-- ONE PICTURE IS SHOWN FOR EACH LINE, and the same picture is used in all languages. So the person, object, place, number and action of each English line must be heard in that SAME {L} line. When a sentence runs over two lines, make each line a natural piece of its own that fits its picture (a short full sentence is often best). Only small joining words and verb endings may move to the neighbour line.
+- One picture is shown for each line, the same picture in all languages. Natural {L} comes first: when one sentence runs over two or three marked lines, words may move to the line just before or just after inside that sentence, if {L} needs that order. Move as little as possible. Never move anything two lines away or into another sentence. The main person or object stays in its own line when that sounds just as natural.
 - About as long as now. No written, bookish forms. No sentence that keeps the English word order.
 - If a marked line is already good, send it back unchanged.{note}
 
@@ -71,7 +71,7 @@ A few lines of a {L} teaching film exist in two versions, A and B. The student h
 
 For every place answer:
 1. Which version would a good {L} teacher really say, easy to understand at first hearing and joined well to the lines around it? A, B or SAME.
-2. Is the meaning of the English complete and right in A? In B? A lost or changed fact, number, name or exam term is BAD. Lines are separated by / : one picture is shown for each line, so it is also BAD if the person, object, place or action of an English line is heard in another line of that version.
+2. Is the meaning of the English complete and right in A? In B? A lost or changed fact, number, name or exam term is BAD. Lines are separated by / and one picture is shown for each line. A small move to the neighbour line inside one sentence is OK. BAD only if the person, object, place or action is heard two or more lines away or in another sentence.
 Answer only, for every place:
 PLACE | <number> | <A, B or SAME> | A <OK or BAD> | B <OK or BAD> | <reason, few English words>
 DONE'''
@@ -91,8 +91,9 @@ def la_bad(l,run,T,new):
     if lost: return 'these English names or terms were lost: '+', '.join(lost)
     if not .55*len(o)-6<=len(n)<=1.5*len(o)+15: return 'much longer or shorter than before'
     for k in run:   # one clip for each line: the line keeps its numbers, its names and about its length
-        if len(run)>1 and la_dg(T[k])!=la_dg(new[k]): return f'a number moved out of its line {k}; every line has its own picture'
-        if len(new[k])>1.45*len(T[k])+14: return f'line {k} became too long for its picture'
+        near=' '.join(new[z] for z in run[max(0,run.index(k)-1):run.index(k)+2]); miss=[d for d in la_dg(T[k]) if d not in la_dg(near)]
+        if miss: return f'the number {miss[0]} moved too far away from line {k}'
+        if len(new[k])>1.6*len(T[k])+14: return f'line {k} became too long for its picture'
     for a in RG:   # letters of another Indian language
         if a!=l and re.search('['+RG[a].replace('\u0964','')+']',re.sub('[\u0964\u0965]','',n)): return 'letters of another language'
     return ''
@@ -111,7 +112,7 @@ def la_one(n):
     if set(K)!=set(T0): log(n,'LA line names differ'); return
     T=dict(T0); R_=[]; log_=[]; first=None; keep=set()
     for rnd in (1,2,3):
-        c=hashlib.md5(' '.join(T.values()).encode()).hexdigest()[:6]
+        c=hashlib.md5(('v3'+' '.join(T.values())).encode()).hexdigest()[:6]
         with TPX(2) as X_: V=list(X_.map(lambda j:la_read(f'la{j}_{n}_{c}',n,l,en,T,K),(1,2)))
         if any(v is None for v in V): log(n,'LA waits for a reader'); return
         sc=[v[1] for v in V]; must=la_must(l,en,T); first=first or sc; hit={}
