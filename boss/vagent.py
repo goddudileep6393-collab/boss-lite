@@ -39,9 +39,10 @@ def holes(x):   # sudden zero stops inside the voice (the "beep"): good sound ha
 def heal(x):   # 27 Dec: a take with a few tiny stops (under 40 ms) is good speech: close the stop with a 3 ms blend instead of recording 90 s again
     y = x.reshape(-1, 2); m = y[:, 0].astype(int); z = np.abs(m) <= 2; d = np.diff(np.r_[0, z.astype(int), 0]); a = np.where(d == 1)[0]; b = np.where(d == -1)[0]
     H = [(i, j) for i, j in zip(a, b) if 44 <= j - i <= 5300 and max(np.abs(m[max(0, i - 60):i]).max(initial=0), np.abs(m[j:j + 60]).max(initial=0)) > 150]
-    if not H or len(H) > 8 or any(j - i > 1764 for i, j in H): return x, 0
+    if not H or len(H) > 8 or sum(j - i > 1764 for i, j in H) > 3: return x, 0   # stops of 40-120 ms: at most 3 (every part is word-checked later)
     f = 132; out = []; c = 0
     for i, j in H:
+        if i < f: c = j; continue   # a stop at the very start: just begin after it
         if i - c < f or j + f > len(y): return x, 0
         w = np.linspace(0, 1, f)[:, None]; out += [y[c:i - f], (y[i - f:i] * (1 - w) + y[j:j + f] * w).astype(y.dtype)]; c = j + f
     out.append(y[c:]); return np.concatenate(out).reshape(-1), len(H)
