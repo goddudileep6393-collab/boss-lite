@@ -173,6 +173,12 @@ def la_put(P):   # accepted lines only: {name:{line:[old,new]}}
         pas=la_W.get(n,{}); D['tr'].update(g); D['lang28']=dict(at=time.strftime('%F %T'),lines=sorted(set((D.get('lang28') or {}).get('lines',[]))|set(g))); open(f+'.t','w',encoding='utf-8').write(json.dumps(D,ensure_ascii=False,indent=0)); os.replace(f+'.t',f)
         if pas.get('end')=='PASS' and set(pas['new'])==set(c) and all(D['tr'][k].strip()==pas['new'][k] for k in c): la_save(n,{**pas,'h':la_h(D),'put':time.strftime('%F %T')})
         log(n,'LANG PUT lines',len(g),'of',len(c))
+def note(t):   # 27 Dec: 30 silent chats in a row -> 5 minutes without new chats (was 15)
+    with LK:
+        if t: MISS[0]=0
+        elif not os.path.exists(STOPF):
+            MISS[0]+=1
+            if MISS[0]>=30 and time.time()>PAUSE[0]: PAUSE[0]=time.time()+300; MISS[0]=0; log('30 chats silent even after reminders: pausing new chats for 5 minutes')
 la_RUN=set()
 def la_safe(n):
     try: la_one(n)
@@ -181,7 +187,7 @@ def la_safe(n):
     finally: la_RUN.discard(n)
 if __name__=='__main__':
     S._refresh(True); threading.Thread(target=keeper,daemon=True).start()
-    POOL_=TPX(150)   # a script joins as soon as it is on the list; nobody waits for the slowest one
+    POOL_=TPX(350)   # a script joins as soon as it is on the list; nobody waits for the slowest one
     while True:
         try:
             c=la_ctl().get('lang') or {}; la_put({n:x for n,x in (c.get('put') or {}).items() if n not in la_RUN}); al=[f'{i}_{l}' for i in c.get('ids',[]) for l in la_NM if os.path.exists(O+f'{i}_{l}.json')]

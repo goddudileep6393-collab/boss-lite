@@ -134,6 +134,12 @@ def safe(r):
     try: st_fix(r)
     except SystemExit: raise
     except Exception as e: log(r,'error',type(e).__name__,str(e)[:100])
+def note(t):   # 27 Dec: 30 silent chats in a row -> 5 minutes without new chats (was 15)
+    with LK:
+        if t: MISS[0]=0
+        elif not os.path.exists(STOPF):
+            MISS[0]+=1
+            if MISS[0]>=30 and time.time()>PAUSE[0]: PAUSE[0]=time.time()+300; MISS[0]=0; log('30 chats silent even after reminders: pausing new chats for 5 minutes')
 if __name__=='__main__':
     S._refresh(True); threading.Thread(target=keeper,daemon=True).start()
     while True:
@@ -145,7 +151,7 @@ if __name__=='__main__':
             T.sort(key=lambda r:bool(st_places(r)))   # scripts without any named place need one answer only: first
             log('no place named',sum(not st_places(r) for r in T))
             log('STORY to do',len(T),'done',len(st_W),'good',sum(x['good'] for x in st_W.values()))
-            with TPX(120) as X: list(X.map(safe,T))
+            with TPX(220) as X: list(X.map(safe,T))
         except SystemExit: raise
         except Exception as e: log('STORY loop',type(e).__name__,str(e)[:120])
         time.sleep(180)
