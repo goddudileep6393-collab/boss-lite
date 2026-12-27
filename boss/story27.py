@@ -91,12 +91,12 @@ DONE'''   # NOTE: an answer under 200 letters is not seen as finished by the wor
 def st_places(r):
     v=list(R[r]['v'].values()); a,b=[z['faults'] for z in v]; hit=lambda f,G:any(st_num(f[0])<=st_num(g[1])+1 and st_num(g[0])<=st_num(f[1])+1 for g in G)
     P=[f for x,y in((a,b),(b,a)) for f in x if hit(f,y) or f[2] in('RULES','JUMP','HOLE')]; return sorted(P,key=lambda f:st_num(f[0]))
-st_have=lambda r,h:st_W.get(r,{}).get('h')==h and (st_W[r].get('clean') or st_W[r].get('ver')==4 or st_W[r].get('ver')==3 and st_W[r].get('good'))
+st_have=lambda r,h:st_W.get(r,{}).get('h')==h and (st_W[r].get('clean') and all(st_num(d[1])-st_num(d[0])<12 for d in st_W[r].get('soft',[])) or st_W[r].get('ver')==4 or st_W[r].get('ver')==3 and st_W[r].get('good'))
 def st_fix(r):
     f=film(r); K=list(f); h=hashlib.md5(' '.join(f.values()).encode()).hexdigest()[:6]
     if R.get(r,{}).get('h')!=h or len(R[r]['v'])<2 or st_have(r,h): return
     pre=st_W.get(r,{}); pre=pre if pre.get('h')==h and 'thread' in pre else {}
-    if pre: thread,end,drop=pre['thread'],pre['end'],pre['drop']
+    if pre: thread,end,drop=pre['thread'],pre['end'],pre['drop']+pre.get('soft',[])
     else:
         th=ask(f'st27t_{r}_{h}',TP.replace('{film}','\n'.join(f'{k}: {v.strip()}' for k,v in f.items())),lambda t:bool(t) and all(x in t for x in('THREAD','DROP','END','DONE')))
         if not th: log(r,'no thread answer'); return
@@ -104,9 +104,9 @@ def st_fix(r):
         drop=[]
         for a,b,w,i_ in re.findall(r'(?m)^\W*DROP\W*\|\W*(HOOK|M\d+)\W+(HOOK|M\d+)\W*\|\s*(.*?)\s*\|\s*(.*?)\s*$',th):
             if a in K and b in K and st_num(b)-st_num(a)>=5: drop.append([a,b,'THREAD LOST',f'the film leaves its thread and talks about {w}. Idea: {i_}'])
-    # 27 Dec: a "thread lost" remark of up to 20 lines, made only by the thread reader, in a film that both story readers liked (none under 7, average 8) and where neither named a place there, is true history or explanation (half of the repairs ended "keep", the others were decoration): no repair chats for it
+    # 27 Dec: a "thread lost" remark of up to 12 lines (20 let a dry rule list through: 157), made only by the thread reader, in a film that both story readers liked (none under 7, average 8) and where neither named a place there, is true history or explanation (half of the repairs ended "keep", the others were decoration): no repair chats for it
     fl_=[z.get('flow') or 0 for z in R[r]['v'].values()]; near=lambda d:any(st_num(q[0])<=st_num(d[1])+1 and st_num(d[0])<=st_num(q[1])+1 for z in R[r]['v'].values() for q in z['faults'])
-    if min(fl_)>=7 and sum(fl_)/2>=8: soft=[d for d in drop if st_num(d[1])-st_num(d[0])<20 and not near(d)]; drop=[d for d in drop if d not in soft]
+    if min(fl_)>=7 and sum(fl_)/2>=8: soft=[d for d in drop if st_num(d[1])-st_num(d[0])<12 and not near(d)]; drop=[d for d in drop if d not in soft]
     else: soft=[]
     P=st_places(r); rec=dict(thread=thread,end=end,drop=drop,soft=soft)
     two=lambda lo,hi:all(any(lo<=st_num(f[0])<=hi for f in z['faults'] if [f[0],f[1]] in [[p[0],p[1]] for p in P]) for z in R[r]['v'].values())
