@@ -6,6 +6,7 @@ import os,sys
 exec(open(os.path.dirname(os.path.abspath(__file__))+'/holes27.py',encoding='utf-8').read().split('\nFIRST=')[0])
 STOPF=SP+'tr/STOP_LANG28'; LF=SP+'tr/lang28.json'; la_W=json.load(open(LF,encoding='utf-8')) if os.path.exists(LF) else {}; la_L=threading.Lock(); la_OLD=SP+'vp/lang_old/'; os.makedirs(la_OLD,exist_ok=True)
 la_NM={'te':'Telugu','hi':'Hindi','ta':'Tamil','kn':'Kannada','ml':'Malayalam'}; la_KIND='MEANING|UNCLEAR|ORDER|STYLE|WORDS|NAME|SHIFT'
+la_BOOK={'te':'మరియు|యొక్క','hi':'तथा|एवं|किंतु|परंतु','ta':'மற்றும்','kn':'ಮತ್ತು ಅದು ಕೂಡ','ml':'എന്നിരുന്നാലും'}   # words nobody says when talking
 la_MON='January|February|March|April|May|June|July|August|September|October|November|December'
 la_NAT={'te':'జనవరి|ఫిబ్రవరి|మార్చి|ఏప్రిల్|జూన్|జూలై|ఆగస్టు|సెప్టెంబర్|అక్టోబర్|నవంబర్|డిసెంబర్','hi':'जनवरी|फ़?रवरी|मार्च|अप्रैल|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर','ta':'ஜனவரி|பிப்ரவரி|மார்ச்|ஏப்ரல்|ஜூன்|ஜூலை|ஆகஸ்ட்|செப்டம்பர்|அக்டோபர்|நவம்பர்|டிசம்பர்','kn':'ಜನವರಿ|ಫೆಬ್ರವರಿ|ಮಾರ್ಚ್|ಏಪ್ರಿಲ್|ಜೂನ್|ಜುಲೈ|ಆಗಸ್ಟ್|ಸೆಪ್ಟೆಂಬರ್|ಅಕ್ಟೋಬರ್|ನವೆಂಬರ್|ಡಿಸೆಂಬರ್','ml':'ജനുവരി|ഫെബ്രുവരി|മാർച്ച്|ഏപ്രിൽ|ജൂൺ|ജൂലൈ|ഓഗസ്റ്റ്|സെപ്റ്റംബർ|ഒക്ടോബർ|നവംബർ|ഡിസംബർ'}
 # "millions" said as "lakhs" is ten times too small
@@ -20,6 +21,9 @@ def la_must(l,en,T):
     r_=sum(map(len,T.values()))/max(1,sum(len(en[k].strip()) for k in T))
     for k,v in T.items():
         if len(v)>60 and len(v)>1.9*r_*len(en[k].strip()): m[k]='too long for its film clip, which is as short as the English line: say it shorter, nothing important lost'
+    for k,v in T.items():
+        z=re.search(rf'(?<![{RG[l]}])({la_BOOK[l]})(?![{RG[l]}])',v)
+        if z: m[k]=f'"{z[1]}" is a written word that nobody says when talking: say it the spoken way'
     a,b=la_LAKH[l]
     for k,v in T.items():
         if re.search(r'\bmillions\b',en.get(k,''),re.I) and re.search(a,v) and not re.search(b,v): m[k]=f'"millions" was made ten times too small; say {la_TEN[l]} or an equally large amount'
@@ -42,6 +46,8 @@ Do not hunt for matters of taste. A line that is simply good stays. A good film 
 Answer only:
 FAULT | <line name> | <MEANING, UNCLEAR, ORDER, STYLE, WORDS, NAME or SHIFT> | <what is wrong, in English, few words> | <the better {L} line>
 one line for each fault, or FAULT | NONE
+Then ALWAYS name the 8 weakest lines of the film, also when it is good. Say every line aloud in your mind and compare it with how a {L} teacher really talks:
+WEAK | <line name> | <1 to 10: 10 = exactly how a teacher says it, 8 = natural, 7 = correct, but nobody would say it like this, 5 = sounds translated, 3 = hard to understand> | <what is not natural, few English words> | <the better {L} line>
 SCORE | <1 to 10: how natural and clear is it for a student who hears it? 10 = like a born storyteller, 8 = good, 6 = sounds translated>
 DONE'''
 la_E='''TEXT ONLY, no image or video.
@@ -99,28 +105,29 @@ def la_bad(l,run,T,new):
     return ''
 la_show=lambda en,T,K,mark=():'\n'.join(('>> ' if k in mark else '')+f'{k} | {en[k].strip()} | {T[k].strip()}' for k in K)
 def la_read(q,n,l,en,T,K):
-    t=ask(q,la_F.replace('{L}',la_NM[l]).replace('{film}',la_show(en,T,K)),lambda t:bool(t) and 'DONE' in t[-400:] and 'SCORE' in t and 'FAULT' in t)
+    t=ask(q,la_F.replace('{L}',la_NM[l]).replace('{film}',la_show(en,T,K)),lambda t:bool(t) and 'DONE' in t[-400:] and 'SCORE' in t and 'FAULT' in t and len(re.findall(r'(?m)^\W*WEAK\W*\|',t))>=5)   # an answer without the weakest lines is a lazy answer
     if not t: return None
+    ww=[(m[1],float(m[2]),m[3].strip(' *'),m[4].strip(' *')) for m in re.finditer(r'(?m)^\W*WEAK\W*\|\W*(HOOK|M\d+)\W*\|\W*(\d+(?:\.\d+)?)\W*\|([^|\n]*)\|\s*(.+?)\s*$',t) if m[1] in T]
     F=[(m[1],m[2],m[3].strip(' *'),m[4].strip(' *')) for m in re.finditer(rf'(?m)^\W*FAULT\W*\|\W*(HOOK|M\d+)\W*\|\W*({la_KIND})\W*\|([^|\n]*)\|\s*(.+?)\s*$',t) if m[1] in T]
-    s=re.findall(r'(?m)^\W*SCORE\W*\|\W*(\d+(?:\.\d+)?)',t); return F,float(s[-1]) if s else 0
+    F+=[(k,'UNCLEAR' if g<=5 else 'WEAK',w,b) for k,g,w,b in ww if g<=7 and k not in {x[0] for x in F}]; s=re.findall(r'(?m)^\W*SCORE\W*\|\W*(\d+(?:\.\d+)?)',t); return F,float(s[-1]) if s else 0
 def la_save(n,d):
     with la_L: la_W[n]=d; json.dump(la_W,open(LF+'.t','w',encoding='utf-8'),ensure_ascii=False); os.replace(LF+'.t',LF)
 la_h=lambda D:hashlib.md5((' '.join(D['en'].values())+' '.join(D['tr'].values())).encode()).hexdigest()[:6]
 def la_one(n):
     i,l=n.rsplit('_',1); D=json.load(open(O+n+'.json',encoding='utf-8')); en,T0=D['en'],{k:(v or '').strip() for k,v in D['tr'].items()}; K=list(en); h=la_h(D); L=la_NM[l]
-    if la_W.get(n,{}).get('h')==h and la_W[n].get('end'): return
+    if la_W.get(n,{}).get('h')==h and la_W[n].get('ver')==4: return
     if set(K)!=set(T0): log(n,'LA line names differ'); return
     T=dict(T0); R_=[]; log_=[]; first=None; keep=set()
-    for rnd in (1,2,3):
-        c=hashlib.md5(('v3'+' '.join(T.values())).encode()).hexdigest()[:6]
-        with TPX(2) as X_: V=list(X_.map(lambda j:la_read(f'la{j}_{n}_{c}',n,l,en,T,K),(1,2)))
+    for rnd in (1,2,3,4):
+        c=hashlib.md5(('v4'+' '.join(T.values())).encode()).hexdigest()[:6]
+        with TPX(3) as X_: V=list(X_.map(lambda j:la_read(f'la{j}_{n}_{c}',n,l,en,T,K),(1,2,3) if rnd==1 else (1,2)))
         if any(v is None for v in V): log(n,'LA waits for a reader'); return
         sc=[v[1] for v in V]; must=la_must(l,en,T); first=first or sc; hit={}
         for F,_ in V:
             for k,kd,w,b in F: hit.setdefault(k,[]).append((kd,w,b))
         hard={k for k,z in hit.items() if any(x[0] in('MEANING','UNCLEAR') for x in z) or len(z)>1}; R_.append(dict(score=sc,faults={k:z for k,z in hit.items()},must=must))
-        if not must and min(sc)>=8 and not (hard-keep): la_save(n,dict(h=h,end='PASS',first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG PASS',first,'->',sc,'lines',sum(T[k]!=T0[k] for k in K)); return
-        if rnd==3: break
+        if not must and min(sc)>=8 and not (hard-keep) and (rnd>1 or not (set(hit)-keep)): la_save(n,dict(ver=4,h=h,end='PASS',first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG PASS',first,'->',sc,'lines',sum(T[k]!=T0[k] for k in K)); return
+        if rnd==4: break
         todo=set(hit)|set(must)
         if not todo: continue
         why='\n'.join([f'{k}: {x[0]}, {x[1]}. Suggestion: {x[2]}' for k in K for x in hit.get(k,[])]+[f'{k}: MUST be repaired: {w}' for k,w in must.items()]); note=''; ok_={}
@@ -155,7 +162,7 @@ def la_one(n):
             if not why_: break
             note='\n\nAN EARLIER TRY WAS NOT ACCEPTED:\n'+'\n'.join(why_)
         T.update(ok_)
-    la_save(n,dict(h=h,end='READ',first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},open=sorted((hard-keep)|set(must),key=K.index),rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG READ',first,'->',sc,'open',len((hard-keep)|set(must)))
+    la_save(n,dict(ver=4,h=h,end='READ',first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},open=sorted((hard-keep)|set(must),key=K.index),rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG READ',first,'->',sc,'open',len((hard-keep)|set(must)))
 def la_ctl():
     z=S._ex(S.d.files().list(q=f"name='sign_ctl.json' and '{S.folder}' in parents and trashed=false",pageSize=1,fields='files(id)'))['files']; return json.loads(S.d.files().get_media(fileId=z[0]['id']).execute()) if z else {}
 def la_put(P):   # accepted lines only: {name:{line:[old,new]}}
@@ -175,8 +182,8 @@ if __name__=='__main__':
     while True:
         try:
             c=la_ctl().get('lang') or {}; la_put(c.get('put') or {}); al=[f'{i}_{l}' for i in c.get('ids',[]) for l in la_NM if os.path.exists(O+f'{i}_{l}.json')]
-            T_=[n for n in al if not (la_W.get(n,{}).get('end') and la_W[n]['h']==la_h(json.load(open(O+n+'.json',encoding='utf-8'))))]
-            log('LANG to do',len(T_),'of',len(al),'pass',sum(la_W.get(n,{}).get('end')=='PASS' for n in al))
+            T_=[n for n in al if not (la_W.get(n,{}).get('ver')==4 and la_W[n]['h']==la_h(json.load(open(O+n+'.json',encoding='utf-8'))))]
+            log('LANG to do',len(T_),'of',len(al),'pass',sum(la_W.get(n,{}).get('end')=='PASS' and la_W[n].get('ver')==4 for n in al))
             if T_:
                 with TPX(150) as X: list(X.map(la_safe,T_))
         except SystemExit: raise
