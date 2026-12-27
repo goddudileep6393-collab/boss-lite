@@ -51,7 +51,7 @@ def shot(tag):   # private picture of the phone when something is wrong
     try:
         p = ST.getScreenshot(pb.ImageFormat(format=pb.ImageFormat.PNG), timeout=20).image; im = Image.open(io.BytesIO(p)).convert("RGB"); im.thumbnail((540, 1200)); im.save(W + "s.jpg", quality=70); up(W + "s.jpg", f"zz_shot_{NUM}_{tag}_{time.strftime('%H%M%S')}.jpg")
     except Exception as e: log("shot", type(e).__name__)
-SHOTS = [0]; NB = [0]
+SHOTS = [0]; NB = [0]; SIL = [0]
 def health():   # machine and phone load, so that a slow phone can be explained
     def cpu(): return [int(z) for z in open("/proc/stat").readline().split()[1:9]]
     a = cpu(); time.sleep(2); b = [y - x for x, y in zip(a, cpu())]; t = max(1, sum(b)); o = {"cpu": re.search(r"model name\s*: (.*)", open("/proc/cpuinfo").read())[1][:40], "n": os.cpu_count(), "idle%": round(100 * b[3] / t), "steal%": round(100 * b[7] / t), "load": open("/proc/loadavg").read()[:14], "hung reads": UIT[0]}
@@ -192,10 +192,12 @@ while time.time() < END - 300:
             r = subprocess.run([FF, "-v", "error", "-y", "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", "-", "-ac", "1", "-b:a", "160k", W + "x.mp3"], input=snd)
             up(W + "x.mp3", j["n"] + ".mp3"); open(W + "x.json", "w").write(json.dumps({**P, "h": j["h"], "at": time.time(), "num": NUM})); up(W + "x.json", j["n"] + ".json"); n_ok += 1; bad = 0; row = 0
         else: bad += 1; row += 1
-        if P.get("why", "").startswith("sound short") and P.get("words") and (P["sec"] < P["words"] * .1 or P["sec"] > P["words"]): SKIP.add(j["n"])   # refused or read very slowly: it is the same on every phone
+        SIL[0] = SIL[0] + 1 if P.get('words') and not P.get('sec') else (0 if P.get('sec') else SIL[0])
+        if P.get("why", "").startswith("sound short") and P.get("words") and P["sec"] and (P["sec"] < P["words"] * .1 or P["sec"] > P["words"]): SKIP.add(j["n"])   # refused or read very slowly: it is the same on every phone
         log("done", n_ok, "try", TRY[j["n"]], {k: v for k, v in P.items() if k not in ("got", "pairs")}); note([j["n"], n_ok, TRY[j["n"]], P])
         if P.get("login"): log("signed out: stop"); sh(A + "emu kill", 20); sys.exit(0)
         if P.get("limit"): log("Meta says slow down: rest 10 min"); time.sleep(600)
+        elif SIL[0] >= 2: note('two takes with no sound at all: phone restart'); reboot()
         elif row >= 5: H_ = health(); log("health", H_); note(H_); reboot()
         elif bad >= 3 or P.get("stuck"): sh(A + f"shell am force-stop {PK}"); time.sleep(2); sh(A + f"shell monkey -p {PK} -c android.intent.category.LAUNCHER 1"); time.sleep(12); bad = 0
 log("finished", n_ok); sh(A + "emu kill", 20)
