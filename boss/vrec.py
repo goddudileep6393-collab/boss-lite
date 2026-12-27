@@ -52,7 +52,7 @@ def one(j):
     T = j["t"]; P = {"why": ""}; press(ui_(), ["New chat"]); b = []
     for _ in range(12):
         time.sleep(2.5); x = ui_()
-        if "responding" in x: press(x, ["Wait"]); continue
+        if "responding" in x: press(x, ["Close app"] if "Pixel Launcher" in x else ["Wait"]); continue
         if "Turn on notifications" in x: press(x, ["Close sheet"]); continue
         b = boxes(x) or [(m[0], m[1]) for m in re.finditer(r'<node [^>]*text="(?:Ask Meta AI…|Reply…)"[^>]*bounds="([^"]+)"[^>]*>', x)]
         if b: break
@@ -62,7 +62,7 @@ def one(j):
     for k_ in range(5):
         x = ui_()
         if press(x, ["Send"]): break
-        if "responding" in x: press(x, ["Wait"])
+        if "responding" in x: press(x, ["Close app"] if "Pixel Launcher" in x else ["Wait"])
         elif k_ == 2: adb("shell", "input", "tap", *mid(b[-1][1])); time.sleep(1); adb("shell", "input", "keyevent", "279")   # paste once more
         time.sleep(2)
     else: P["why"] = "no send"; P["seen"] = [z[:40] for z in texts(x) if z][-14:]; shot("nosend"); P["stuck"] = True; return P
@@ -75,9 +75,9 @@ def one(j):
     if "Read aloud" not in c: P["why"] = "no button"; P["same"] = P.get("same") or any(nrm(z) == nrm(T) for z in c); P["seen"] = [z[:40] for z in c if z][-12:]; j_ = " ".join(z for z in c if len(z) < 200); P["limit"] = bool(re.search(r"limit|try again later|too many", j_, re.I)); return P
     P["same"] = P.get("same") or any(nrm(z) == nrm(T) for z in c); m = re.findall(r'content-desc="Read aloud"[^>]*bounds="([^"]+)"', x)
     P_["taps"] = P["taps"] = []; snd, sec, ended, again = listen(tapread, 240); w = len(T.split()); P.update(sec=sec, ended=ended, words=w, again=again)
-    if not sec or not ended or sec < w * .22: P["why"] = "sound short or cut"; P["seen"] = [z[:40] for z in texts(ui_()) if z][-14:]; shot("nosound"); return P
+    if not sec or not ended or sec < w * .22 or sec > w * .9 + 6: P["why"] = "sound short, cut or too long"; P["seen"] = [z[:40] for z in texts(ui_()) if z][-14:]; shot("nosound"); return P
     P["snd"] = snd; return P
-log("list", len(JB["jobs"])); note("ready"); bad = 0; n_ok = 0; todo = [j for j in JB["jobs"]]; TRY = {}
+sh(A + "shell settings put global hide_error_dialogs 1"); sh(A + "shell settings put secure anr_show_background 0"); log("list", len(JB["jobs"])); note("ready"); bad = 0; n_ok = 0; todo = [j for j in JB["jobs"]]; TRY = {}
 mine = lambda H: [j for j in sorted(todo, key=lambda j: (j["pri"], j["n"])) if j["n"] + ".mp3" not in H and TRY.get(j["n"], 0) < 3]
 while time.time() < END - 300:
     H = have(); L = mine(H); L = [j for i, j in enumerate(sorted(todo, key=lambda j: (j["pri"], j["n"]))) if i % OF == NUM - 1 and j in L] or L[(NUM - 1) * max(1, len(L) // OF):][:1] or L[:1]   # own share first, then help the others
