@@ -239,6 +239,8 @@ def lane_folder():   # 27 Dec: Drive allows 500,000 files in one folder; the tex
         new = D._ex(D.d.files().create(body={"name": time.strftime("EDUORBEX_TRANSLATE_%m%d_%H%M"), "mimeType": "application/vnd.google-apps.folder"}, fields="id"))["id"]; say("new text folder made")
         o = D._ex(D.d.files().list(q=f"'{F_[0]['id']}' in parents and name='sign_ctl.json' and trashed=false", pageSize=1, fields="files(id)"))["files"] if F_ else []
         if o: D._ex(D.d.files().create(body={"name": "sign_ctl.json", "parents": [new]}, media_body=MediaIoBaseUpload(io.BytesIO(D._ex(D.d.files().get_media(fileId=o[0]["id"]))), mimetype="application/json"), fields="id")); say("instructions copied")
+        for x in (D._ex(D.d.files().list(q=f"'{F_[0]['id']}' in parents and name contains 's2work/meta_tunnel/session_' and trashed=false", pageSize=200, fields="files(id,name)"))["files"] if F_ else []):   # 27 Dec: accounts 33-42 had no login in the new folder and stopped at once
+            if re.search(r"session_(3[3-9]|4[0-2])\.json$", x["name"]): D._ex(D.d.files().copy(fileId=x["id"], body={"name": x["name"], "parents": [new]}, fields="id"))
     json.dump({"id": new}, open(SP + "/tr/folder.json", "w"))
 if LANE == "text" and not PLAN: lane_folder()
 if LANE == "text" and not PLAN:   # 26 Dec: the text folder (about 95 pages) is listed once here; every program reads this list and then asks only for newer files
