@@ -76,6 +76,15 @@ def tapread():   # reads the screen again each time, so the press lands on the b
     if SHOTS[0] < 6: SHOTS[0] += 1; threading.Timer(3, shot, ["tap"]).start()
 P_ = {}
 DG = re.compile(r"[0-9₹%°$£]|\bRs\b"); RU = ("రూపా", "రుపా", "रुप", "रूप", "ரூபா", "ರೂಪಾ", "rupee")
+UNIT = {"percent": ("శాతం", "प्रतिशत", "फीसद", "फ़ीसद", "சதவீத", "சதவிகித", "ಶೇಕಡ", "ಪ್ರತಿಶತ", "ಪರ್ಸೆಂಟ್", "percent"), "crore": ("కోట", "కోటి", "करोड़", "கோடி", "ಕೋಟಿ", "crore"), "lakh": ("లక్ష", "लाख", "லட்ச", "இலட்ச", "ಲಕ್ಷ", "lakh")}
+UNIT.update({k + "s": v for k, v in list(UNIT.items()) if k != "percent"})
+def unit_ok(x, y):   # "25 crore" may become the word for crore in the same language, but only right after a number and only if that word is really there
+    Y = " ".join(y).lower()
+    for i, z in enumerate(x):
+        if DG.search(z): continue
+        u = re.sub(r"\W+$", "", z.lower())
+        if u not in UNIT or i == 0 or not DG.search(x[i - 1]) or not any(q in Y for q in UNIT[u]): return False
+    return True
 def numok(T, g):   # the app may only turn numbers and symbols into words: every other word must stay, in the same order. Gives (fault, list of changes)
     import difflib
     a, b = nrm(T).split(), nrm(g).split(); out = []
@@ -85,7 +94,7 @@ def numok(T, g):   # the app may only turn numbers and symbols into words: every
             continue
         x, y = a[i1:i2], b[k1:k2]
         if not x or not y: return "word added or lost", out
-        if not all(DG.search(z) for z in x): return "other word changed", out
+        if not unit_ok(x, y): return "other word changed", out
         if any(DG.search(z) for z in y): return "number left", out
         if len(y) > 14 * len(x): return "too much added", out
         if re.search(r"₹|\bRs\b", " ".join(x)) and not any(q in " ".join(y).lower() for q in RU): return "rupee word lost", out
@@ -119,7 +128,9 @@ def one(j):
     if j.get("ask"):
         P["got"] = got[-4:]; R_ = [numok(T, z) for z in got]; k_ = [n for n, z in enumerate(R_) if not z[0]]
         if k_: P["same"] = True; P["pairs"] = R_[k_[-1]][1]; P["got"] = [got[k_[-1]]]; T = got[k_[-1]]
-        elif "Read aloud" in c: P["same"] = False; P["why"] = "words: " + (R_[-1][0] if R_ else "nothing read"); return P   # not recorded; asked again
+        elif "Read aloud" in c:
+            if got and re.match(r"Sorry, I can.t", got[-1]): SKIP.add(j["n"])   # the app refuses this part: not asked again
+            P["same"] = False; P["why"] = "words: " + (R_[-1][0] if R_ else "nothing read"); return P   # not recorded; asked again
     if "Read aloud" not in c: P["why"] = "no button"; P["same"] = P.get("same") or any(nrm(z) == nrm(T) for z in c); P["seen"] = [z[:40] for z in c if z][-12:]; j_ = " ".join(z for z in c if len(z) < 200); P["limit"] = bool(re.search(r"limit|try again later|too many", j_, re.I)); return P
     m = re.findall(r'content-desc="Read aloud"[^>]*bounds="([^"]+)"', x)
     if not j.get("ask"): P["same"] = P.get("same") or any(nrm(z) == nrm(T) for z in c)
