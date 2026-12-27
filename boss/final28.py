@@ -52,8 +52,8 @@ if __name__=='__main__':
         try:
             fi_P=json.load(open(LF,encoding='utf-8')); al=[n for n in fi_P if fi_P[n].get('end')=='PASS' and fi_P[n].get('ver')==4]; td=[n for n in al if n not in fi_RUN and not (fi_W.get(n,{}).get('ver')==fi_V and fi_W[n]['h']==fi_h(fi_P[n]))]
             fi_c=la_ctl().get('lang') or {}; td=[n for n in td if fi_c.get('final_all') or n in (fi_c.get('put') or {})]
-            td.sort(key=lambda n:n not in (fi_c.get('put') or {})); log('FINAL new',len(td),'running',len(fi_RUN),'of',len(al))
-            for n in td: fi_RUN.add(n); POOL_.submit(fi_safe,n,fi_P[n])
+            fi_n=collections.Counter(n.rsplit('_',1)[0] for n in al); td.sort(key=lambda n:-fi_n[n.rsplit('_',1)[0]]); log('FINAL new',len(td),'running',len(fi_RUN),'of',len(al))
+            for n in td[:max(0,130-len(fi_RUN))]: fi_RUN.add(n); POOL_.submit(fi_safe,n,fi_P[n])
         except SystemExit: raise
         except Exception as e: log('FINAL loop',type(e).__name__,str(e)[:120])
         time.sleep(60)
