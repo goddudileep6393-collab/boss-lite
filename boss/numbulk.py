@@ -3,7 +3,9 @@ exec(open('tr/num.py',encoding='utf-8').read().split("\nif __name__=='__main__':
 import collections, hashlib
 SIZE=50
 # 27 Dec phone test: the app reads plain numbers, years, decimals and % rightly; only these forms were read wrongly or are doubtful
-RISK=re.compile(r'[₹£$€]|(?<![A-Za-z])Rs\.?\s?\d|(?:రూ|रु|ரூ|ರೂ|രൂ)\.\s?\d|(?<!\d)\d{1,2}:\d{2}(?!\d)|(?<!\d)\d+/\d+(?!\d)|(?<![\d,])\d{1,2},[1-9]\d\d(?![\d,])')
+RISK=re.compile(r'[₹£$€]|(?<![A-Za-z])Rs\.?\s?\d|(?:రూ|रु|ரூ|ರೂ|രൂ)\.\s?\d|(?<!\d)\d{1,2}:\d{2}(?!\d)|(?<!\d)\d+/\d+(?!\d)|(?<![\d,])\d{1,2},[1-9]\d\d(?![\d,])|(?<!\d)\d{4}\s?[-–]\s?\d{2}(?:\d\d)?(?!\d)|\d\.\d\d|°|\d\s?[+=×÷]\s?\d')
+PCT=re.compile(r'\d\s?%')   # Tamil: the word for % was not clear
+risky=lambda l,t:bool(RISK.search(t or '') or l=='ta' and PCT.search(t or ''))
 def pending():
     R=collections.defaultdict(list); Q={}
     for x in os.listdir(O):
@@ -13,7 +15,7 @@ def pending():
         if l not in LG or i in WEAK or not os.path.exists(SP+f'tr/scr/{i}.json'): continue
         D=json.load(open(O+x,encoding='utf-8'))
         if not D.get('repaired'): continue
-        dg={k:t for k,t in D['tr'].items() if RISK.search(t or '')}
+        dg={k:t for k,t in D['tr'].items() if risky(l,t)}
         Z=json.load(open(NU+x,encoding='utf-8')) if os.path.exists(NU+x) else {'base':{},'voice':{}}
         have={k:Z['voice'][k] for k,t in dg.items() if Z['base'].get(k)==t and k in Z['voice']}
         if len(have)<len(dg):
