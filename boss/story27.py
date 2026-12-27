@@ -83,7 +83,9 @@ VERSION B:
 Answer only:
 BETTER | <A, B or SAME> | <why, few words>
 FACTS | <OK or the difference>
-DONE'''
+NOTE | <two full sentences, about 45 words together: what a listener hears differently in the two versions>
+DONE'''   # NOTE: an answer under 200 letters is not seen as finished by the worker and held its tab 16 minutes instead of 8
+
 def st_places(r):
     v=list(R[r]['v'].values()); a,b=[z['faults'] for z in v]; hit=lambda f,G:any(st_num(f[0])<=st_num(g[1])+1 and st_num(g[0])<=st_num(f[1])+1 for g in G)
     P=[f for x,y in((a,b),(b,a)) for f in x if hit(f,y) or f[2] in('RULES','JUMP','HOLE')]; return sorted(P,key=lambda f:st_num(f[0]))
