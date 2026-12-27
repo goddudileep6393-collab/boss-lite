@@ -91,9 +91,11 @@ def one(j):
 sh(A + "shell settings put global hide_error_dialogs 1"); sh(A + "shell settings put secure anr_show_background 0"); log("list", len(JB["jobs"])); note("ready"); bad = 0; row = 0; n_ok = 0; todo = [j for j in JB["jobs"]]; TRY = {}
 mine = lambda H: [j for j in sorted(todo, key=lambda j: (j["pri"], j["n"])) if j["n"] + ".mp3" not in H and TRY.get(j["n"], 0) < 3]
 while time.time() < END - 300:
+    try: fetch("vrec_jobs.json", W + "jobs2.json"); todo = json.load(open(W + "jobs2.json", encoding="utf-8"))["jobs"]   # the newest list, about every 15 minutes
+    except Exception as e: log("list kept", type(e).__name__)
     H = have(); L = mine(H); L = [j for i, j in enumerate(sorted(todo, key=lambda j: (j["pri"], j["n"]))) if i % OF == NUM - 1 and j in L] or L[(NUM - 1) * max(1, len(L) // OF):][:1] or L[:1]   # own share first, then help the others
     if not L: log("nothing left"); break
-    if NUM == 6: L = [j for j in mine(H) if j["pri"] == 0] + L
+    P0 = [j for j in mine(H) if j["pri"] == 0]; L = P0[NUM - 1::OF] + [j for j in L if j["pri"]]
     for j in L[:12]:
         if time.time() > END - 300: break
         TRY[j["n"]] = TRY.get(j["n"], 0) + 1
