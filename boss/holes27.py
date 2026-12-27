@@ -1,6 +1,68 @@
 # 27 Dec owner: rules read out like a rule book, lines like somebody else talking, jumps and holes: where are they in all 988? Read only: no script is changed.
 # 26 Dec owner: "the reel starts with one thing, then says right to speech; I could not understand what it is about". Read-only check of every script's EXPLANATION as an ordinary first-time viewer. No script is changed here.
 import sys; ARG=sys.argv[1:]; sys.argv=['x','pilot','none']; exec(open('tr/trd.py',encoding='utf-8').read().split("if __name__=='__main__':")[0]); MAXW=0; STOPF=SP+'tr/STOP_HOLES27'
+# 27 Dec: 27 of 100 answers were second answers to a question that already had a good one (35 of 100 tab minutes). The 22 minutes began while the question
+# still stood in the queue, and an answer that came later was never looked at. Now the clock starts when the chat is SENT, and earlier tries are read again all the time.
+def ak_read(kk,ok):   # a good answer of this chat or of its reminder, else ''
+    for z in('','f'):
+        b=f's2work/ai_lane/{kk}{z}'
+        if b+'/answer.md' in S.idx:
+            t=pagefull26_(get(b+'/answer.md'),b,ok) if 'pagefull26_' in globals() else get(b+'/answer.md')
+            if ok(t): return t
+    return ''
+def wait(kk,a,lim,old=(),ok=None):
+    t0=time.time(); sent=None; t=''; p=f's2work/ai_lane/{kk}/'
+    while not os.path.exists(STOPF):
+        now=time.time()
+        if now-(sent or t0)>(lim if sent else 40)*60: break
+        time.sleep(15); t=get(p+'answer.md')
+        if t: break
+        for o in old:
+            u=ak_read(o,ok)
+            if u: return u
+        st=json.loads(get(p+'result.json') or '{}').get('state','')
+        if st and not sent: sent=time.time()
+        if st and st not in('sent','started'): time.sleep(5); S._refresh(); t=get(p+'answer.md') or (time.sleep(25) or get(p+'answer.md')); break
+        if a not in LIVE and time.time()-t0>8*60 and not st: break
+    return t
+def ak_open(kk):   # a chat of an earlier start of this program that is still in the queue or still thinking: its account, else None
+    b=f's2work/ai_lane/{kk}/result.json'; age=lambda k:time.time()-_dt(S.idx[k]['modifiedTime']).timestamp()
+    if b in S.idx:
+        try: j=json.loads(get(b) or '{}'); return int(re.search(r'(\d+)',j['account'])[1]) if j.get('state') in('sent','started') and age(b)<22*60 else None
+        except Exception: return None
+    for a in ACC:
+        k=W(a)+f'inbox/{kk}.json'
+        if k in S.idx and age(k)<30*60: return a
+def ask(k,p,ok,tries=3):
+    k=os.environ.get('ASKPRE','')+k; used=[]; r0=0; names=[]; S._refresh()
+    for r in range(40):
+        kk=f'{k}_{r}'; t=ak_read(kk,ok)
+        if t: return t
+        b=f's2work/ai_lane/{kk}'
+        if b+'/result.json' in S.idx or b+'/answer.md' in S.idx or ak_open(kk) is not None: r0=r+1; names.append(kk)
+    if r0:
+        kk=names[-1]; a=ak_open(kk)
+        if a is not None and f's2work/ai_lane/{kk}/answer.md' not in S.idx:
+            with LK: OUT[a]=OUT.get(a,0)+1
+            try: t=wait(kk,a,22,names[:-1],ok); t=t if ok(t) else ak_read(kk,ok)
+            finally:
+                with LK: OUT[a]-=1
+            if ok(t): return t
+        if not get(f's2work/ai_lane/{kk}/answer.md'):
+            t=remind(kk,ok)
+            if ok(t): return t
+    for r in range(r0,r0+tries):
+        kk=f'{k}_{r}'
+        while time.time()<PAUSE[0] and not os.path.exists(STOPF): time.sleep(10)
+        a=pick(used); used.append(a)
+        try:
+            put(W(a)+f'inbox/{kk}.json',json.dumps({'name':kk,'prompt':p,'out':f's2work/ai_lane/{kk}/','max_min':15,'stable_s':45,'mode':'thinking','need':'DONE'})); t=wait(kk,a,22,names,ok); note(t)
+            if ok(t): return t
+            names.append(kk); t=ak_read(kk,ok)
+            if t: return t
+        finally:
+            with LK: OUT[a]-=1
+    return ''
 import collections
 FP='''TEXT ONLY, no image or video.
 You are a careful story editor. Below is the narration of a teaching film. A viewer HEARS it once and knows nothing about the subject. Read it slowly, twice.

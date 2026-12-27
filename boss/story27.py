@@ -48,9 +48,11 @@ VERY BAD, never do this: pasting the person or object onto fact after fact: "The
 - Every changed line must join smoothly to the line before and after it: a sentence that runs over two lines must still be one correct sentence.
 - If the place is already good, answer KEEP. A true history told in order is good.{note}
 
-Answer only with the changed lines, nothing else:
+Answer only in this form:
 <line name> | <new line>
 or the one word KEEP if nothing needs a change
+and after that, always:
+NOTE | <two full sentences, about 45 words together: why this is the right repair, or why the old lines are good>
 DONE'''
 TP='''TEXT ONLY, no image or video.
 Below is the narration of a teaching film, heard once by a student. A good film follows ONE thread from the first line to the last: one person, or one object, or one place or event. Everything the student must learn happens to that thread, or is needed to understand what happens to it next.
