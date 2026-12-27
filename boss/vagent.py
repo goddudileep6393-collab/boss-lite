@@ -1,0 +1,76 @@
+# records whole approved scripts with the app's live voice agent, one after another in the same call. List and results are private Drive files; this log shows only counts.
+import os
+HERE = os.path.dirname(os.path.abspath(__file__)); Q_ = open(HERE + "/vrec.py", encoding="utf-8").read()
+exec(Q_[Q_.index('V = open('):Q_.index('NUM = int(')])   # start the saved phone, safe screen reading
+import numpy as np
+NUM = int(os.environ["NUM"]); OF = int(os.environ["OF"]); END = time.time() + 60 * int(os.environ.get("MINUTES", "300")); FF = imageio_ffmpeg.get_ffmpeg_exe()
+fetch("vagent_jobs.json", W + "jobs.json"); JB = json.load(open(W + "jobs.json", encoding="utf-8")); OUT = JB["folder"]
+exec(Q_[Q_.index("def have():"):Q_.index("nrm = lambda")]); exec(Q_[Q_.index("NOTE = []"):Q_.index("def health():")].replace("zz_status_{NUM}", "zz_agent_{NUM}").replace("zz_shot_{NUM}", "zz_agentshot_{NUM}"))
+exec(Q_[Q_.index("def reboot():"):Q_.index("def down():")])
+def rec_on():
+    R = {"b": [], "t": time.time(), "last": 0, "seen": 0}; R["call"] = ST.streamAudio(pb.AudioFormat(samplingRate=44100, channels=pb.AudioFormat.Stereo, format=pb.AudioFormat.AUD_FMT_S16), timeout=2400)
+    def go():
+        try:
+            for p in R["call"]:
+                R["b"].append(p.audio)
+                if np.abs(np.frombuffer(p.audio[:len(p.audio) // 4 * 4], np.int16)[::40].astype(int)).max(initial=0) > 300: R["last"] = time.time(); R["seen"] = R["seen"] or R["last"]
+        except Exception: pass
+    R["th"] = threading.Thread(target=go, daemon=True); R["th"].start(); return R
+def rec_off(R): R["call"].cancel(); R["th"].join(5); return np.frombuffer(b"".join(R["b"]), np.int16)
+def still(R, quiet, most, start=25):   # wait until the voice has been silent for `quiet` seconds
+    t0 = time.time()
+    while time.time() - t0 < most:
+        time.sleep(.5); n = time.time()
+        if R["seen"] and n - R["last"] > quiet: return True
+        if not R["seen"] and n - t0 > start: return False
+    return False
+def front(): adb("shell", f"monkey -p {PK} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1"); time.sleep(3)
+def incall(x): return "Call duration" in x and "Switch to text input" in x
+def opencall():
+    adb("shell", f"settings put global hide_error_dialogs 0; for p in {PK} com.google.android.apps.messaging com.google.android.gm com.google.android.youtube com.google.android.apps.photos; do am force-stop $p; done; wm size 360x780; wm density 147; sleep 3", t=60); front(); time.sleep(11)
+    press(ui_(), ["Close app"]); press(ui_(), ["New chat"]); time.sleep(3); press(ui_(), ["Talk"]); time.sleep(6)
+    x = ui_()
+    if re.search(r"Log in or create|Get started with Meta AI|Password", x): note("signed out: stop"); shot("login"); sh(A + "emu kill", 20); sys.exit(0)
+    R = rec_on(); press(x, ["Continue"]); still(R, 5, 40, 14); rec_off(R)   # its greeting is spoken to the end and thrown away
+    return incall(ui_())
+def holes(x):   # sudden zero stops inside the voice (the "beep"): good sound has none
+    x = x[::2].astype(int); z = np.abs(x) <= 2; d = np.diff(np.r_[0, z.astype(int), 0]); a = np.where(d == 1)[0]; b = np.where(d == -1)[0]
+    return sum(1 for i, j in zip(a, b) if 44 <= j - i <= 5300 and max(np.abs(x[max(0, i - 60):i]).max(initial=0), np.abs(x[j:j + 60]).max(initial=0)) > 150)
+def trim(x):
+    m = np.abs(x.reshape(-1, 2)[:, 0].astype(int)); k = 2205; L = np.array([m[i:i + k].max(initial=0) > 300 for i in range(0, len(m), k)]); w = np.where(L)[0]
+    return x[max(0, w[0] * k - 6000) * 2:(w[-1] + 1) * k * 2 + 12000 * 2] if len(w) else x[:0]
+def one(j):
+    P = {"why": "", "words": len(j["t"].split())}; front(); x = ui_()
+    if not incall(x):
+        P["new call"] = True
+        if not (opencall() or opencall()): P["why"] = "call did not open"; shot("nocall"); return P
+    typed = lambda z: any("last line." in n for n, _ in boxes(z)) or z.count("last line.") > x.count("last line."); adb("shell", "input", "tap", "131", "715"); time.sleep(3); ST.setClipboard(pb.ClipData(text=j["t"] + JB["prompt"].replace("{L}", j["lang"])), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(2)
+    if not typed(ui_()): P["why"] = "not typed"; shot("nottyped"); adb("shell", f"am force-stop {PK}"); return P
+    R = rec_on(); time.sleep(1.5); R["seen"] = R["last"] = 0; adb("shell", "input keyevent 66; sleep 0.2; input keyevent 3")
+    end = still(R, 7, 120 + P["words"] * 1.1, 45); x = trim(rec_off(R)); sec = len(x) / 88200; P.update(sec=round(sec, 1), ended=end, holes=holes(x) if len(x) else 0)
+    if not end or sec < P["words"] * .3 or sec > P["words"] * 1.05 + 15: P["why"] = "short, cut or too long"; shot("nosound")
+    elif P["holes"] > 3: P["why"] = "glitches"
+    P["snd"] = x; return P
+def loud(x):   # one fixed gain for the whole script, so the emotion stays; only the very highest peaks are held
+    m = x[::2].astype(float); v = np.abs(m); r = np.sqrt((m[v > 300] ** 2).mean()); return round(20 * np.log10(10 ** (-17 / 20) * 32768 / r), 1)
+log("list", len(JB["jobs"])); note("ready"); TRY = {}; n_ok = 0; bad = 0; opened = opencall(); note(["call open", opened])
+while time.time() < END - 1200:
+    try: fetch("vagent_jobs.json", W + "j2.json"); JB = json.load(open(W + "j2.json", encoding="utf-8"))
+    except Exception as e: log("list kept", type(e).__name__)
+    if JB.get("stop"): note("asked to stop"); break
+    H = have(); L = [j for j in sorted(JB["jobs"], key=lambda j: (j["pri"], j["n"])) if j["n"] + ".mp3" not in H and TRY.get(j["n"], 0) < 2]
+    L = [j for i, j in enumerate(L) if i % OF == NUM - 1] or L[:1]
+    if not L: log("nothing left"); break
+    j = L[0]; TRY[j["n"]] = TRY.get(j["n"], 0) + 1
+    try: P = one(j)
+    except Exception as e: P = {"why": type(e).__name__}
+    x = P.pop("snd", None)
+    if x is not None and len(x):
+        g = loud(x); P["gain"] = g; name = j["n"] if not P["why"] else "zz_agentbad_" + j["n"] + "_" + str(NUM) + str(TRY[j["n"]])
+        subprocess.run([FF, "-v", "error", "-y", "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", "-", "-ac", "1", "-af", f"volume={g}dB,alimiter=limit=0.84:level=disabled", "-b:a", "160k", W + "x.mp3"], input=x.tobytes()); up(W + "x.mp3", name + ".mp3"); open(W + "x.json", "w").write(json.dumps({**P, "h": j["h"], "at": time.time(), "num": NUM})); up(W + "x.json", name + ".json")
+    if P["why"]: bad += 1
+    else: n_ok += 1; bad = 0
+    log("done", n_ok, "try", TRY[j["n"]], P); note([j["n"], n_ok, P])
+    if bad >= 4: note("four in a row failed: phone restart"); reboot()
+    elif bad: adb("shell", f"am force-stop {PK}"); time.sleep(5)
+log("finished", n_ok); note("finished"); sh(A + "emu kill", 20)
