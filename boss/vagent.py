@@ -36,6 +36,15 @@ def opencall():
 def holes(x):   # sudden zero stops inside the voice (the "beep"): good sound has none
     x = x[::2].astype(int); z = np.abs(x) <= 2; d = np.diff(np.r_[0, z.astype(int), 0]); a = np.where(d == 1)[0]; b = np.where(d == -1)[0]
     return sum(1 for i, j in zip(a, b) if 44 <= j - i <= 5300 and max(np.abs(x[max(0, i - 60):i]).max(initial=0), np.abs(x[j:j + 60]).max(initial=0)) > 150)
+def heal(x):   # 27 Dec: a take with a few tiny stops (under 40 ms) is good speech: close the stop with a 3 ms blend instead of recording 90 s again
+    y = x.reshape(-1, 2); m = y[:, 0].astype(int); z = np.abs(m) <= 2; d = np.diff(np.r_[0, z.astype(int), 0]); a = np.where(d == 1)[0]; b = np.where(d == -1)[0]
+    H = [(i, j) for i, j in zip(a, b) if 44 <= j - i <= 5300 and max(np.abs(m[max(0, i - 60):i]).max(initial=0), np.abs(m[j:j + 60]).max(initial=0)) > 150]
+    if not H or len(H) > 8 or any(j - i > 1764 for i, j in H): return x, 0
+    f = 132; out = []; c = 0
+    for i, j in H:
+        if i - c < f or j + f > len(y): return x, 0
+        w = np.linspace(0, 1, f)[:, None]; out += [y[c:i - f], (y[i - f:i] * (1 - w) + y[j:j + f] * w).astype(y.dtype)]; c = j + f
+    out.append(y[c:]); return np.concatenate(out).reshape(-1), len(H)
 def trim(x):
     m = np.abs(x.reshape(-1, 2)[:, 0].astype(int)); k = 2205; L = np.array([m[i:i + k].max(initial=0) > 300 for i in range(0, len(m), k)]); w = np.where(L)[0]
     return x[max(0, w[0] * k - 6000) * 2:(w[-1] + 1) * k * 2 + 12000 * 2] if len(w) else x[:0]
@@ -48,6 +57,9 @@ def one(j):
     if not typed(ui_()): P["why"] = "not typed"; shot("nottyped"); adb("shell", f"am force-stop {PK}"); return P
     R = rec_on(); time.sleep(1.5); R["seen"] = R["last"] = 0; adb("shell", "input keyevent 66; sleep 0.2; input keyevent 3")
     end = still(R, 4.5, 90 + P["words"] * 1.1, 45); x = trim(rec_off(R)); sec = len(x) / 88200; P.update(sec=round(sec, 1), ended=end, holes=holes(x) if len(x) else 0)
+    if P["holes"]:
+        x2, k = heal(x)
+        if k: P["closed"] = k; x = x2; P["holes"] = holes(x)
     if not end or sec < P["words"] * .3 or sec > P["words"] * 1.05 + 15: P["why"] = "short, cut or too long"; shot("nosound")
     elif P["holes"] > 1: P["why"] = "glitches"
     ref = JB.get("cps", {}).get(j["l"]); P["cps"] = round(len(j["t"]) / max(1, sec), 1)   # letters per second: far too slow means it spoke other words, too fast means it left some out
