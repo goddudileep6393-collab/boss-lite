@@ -232,9 +232,9 @@ def save():
 
 from googleapiclient.http import MediaFileUpload
 restore(); adapt()
-def lane_folder():   # 27 Dec: Drive allows 500,000 files in one folder; the text folder was full after 39 hours and nobody could save. The newest folder is used, a new one is made every 20 hours.
+def lane_folder():   # 27 Dec: Drive allows 500,000 files in one folder; the text folder was full after 39 hours and nobody could save. The newest folder is used, a new one is made at the first start after 8 hours.
     fo = "mimeType='application/vnd.google-apps.folder'"; F_ = D._ex(D.d.files().list(q=f"name contains 'EDUORBEX_TRANSLATE_' and {fo} and trashed=false", orderBy="createdTime desc", pageSize=5, fields="files(id,name,createdTime)"))["files"]
-    if F_ and time.time() - _dt(F_[0]["createdTime"]).timestamp() < 20 * 3600: new = F_[0]["id"]
+    if F_ and time.time() - _dt(F_[0]["createdTime"]).timestamp() < 8 * 3600: new = F_[0]["id"]
     else:
         new = D._ex(D.d.files().create(body={"name": time.strftime("EDUORBEX_TRANSLATE_%m%d_%H%M"), "mimeType": "application/vnd.google-apps.folder"}, fields="id"))["id"]; say("new text folder made")
         o = D._ex(D.d.files().list(q=f"'{F_[0]['id']}' in parents and name='sign_ctl.json' and trashed=false", pageSize=1, fields="files(id)"))["files"] if F_ else []
