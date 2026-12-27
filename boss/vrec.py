@@ -15,6 +15,7 @@ def ui_():   # a stuck screen reading ends by itself after 12 s and is tried aga
     return ""
 NUM = int(os.environ["NUM"]); OF = int(os.environ["OF"]); END = time.time() + 60 * int(os.environ.get("MINUTES", "300")); FF = imageio_ffmpeg.get_ffmpeg_exe()
 fetch("vrec_jobs.json", W + "jobs.json"); JB = json.load(open(W + "jobs.json", encoding="utf-8")); OUT = JB["folder"]
+if NUM == 99: exec(open(HERE + "/vtalk.py", encoding="utf-8").read()); sys.exit(0)   # the one phone for trying the voice chat
 def have():
     r, t = set(), None
     while True:
@@ -86,6 +87,25 @@ def unit_ok(x, y):   # "25 crore" may become the word for crore in the same lang
         if u not in UNIT or i == 0 or not DG.search(x[i - 1]) or not any(q in Y for q in UNIT[u]): return False
     return True
 PU = " ,.!?…;:—–-।'\"“”‘’"
+CEN = {   # the word for the hundreds in a year: 27 Dec the app wrote 1857 as 1957, 1885 as 1985
+ 11: ("పదకొండు వందల|నూట", "ग्यारह सौ", "ஆயிரத்து நூ", "ಸಾವಿರದ ನೂರ|ಸಾವಿರದ ಒಂದು ?ನೂರ|ಹನ್ನೊಂದು ?ನೂರ", "eleven"),
+ 12: ("పన్నెండు వందల|వెయ్యి రెండు వందల", "बारह सौ", "இருநூ|இரு நூ", "ಇನ್ನೂರ|ಎರಡು ?ನೂರ", "twelve"),
+ 13: ("పదమూడు వందల|మూడు వందల", "तेरह सौ", "முந்நூ|முன்னூ", "ಮುನ್ನೂರ|ಮೂರು ?ನೂರ", "thirteen"),
+ 14: ("పద్నాలుగు వందల|పధ్నాలుగు వందల|నాలుగు వందల", "चौदह सौ", "நானூ|நாநூ", "ನಾನೂರ|ನಾಲ್ಕು ?ನೂರ", "fourteen"),
+ 15: ("పదిహేను వందల|ఐదు వందల", "(?:पंद्रह|पन्द्रह|पंद्रह) सौ", "ஐநூ|ஐந்நூ", "ಐನೂರ|ಐದು ?ನೂರ", "fifteen"),
+ 16: ("పదహారు వందల|ఆరు వందల", "सोलह सौ", "அறுநூ", "ಆರುನೂರ|ಆರು ನೂರ", "sixteen"),
+ 17: ("పదిహేడు వందల|పదహేడు వందల|ఏడు వందల", "(?:सत्रह|सत्तरह) सौ", "எழுநூ", "ಏಳುನೂರ|ಏಳು ನೂರ", "seventeen"),
+ 18: ("పద్దెనిమిది వందల|పద్ధెనిమిది వందల|ఎనిమిది వందల", "(?:अठारह|अट्ठारह) सौ", "எண்ணூ|எட்டுநூ|எட்டு நூ", "ಎಂಟುನೂರ|ಎಂಟು ನೂರ|ಎಂಟ್ನೂರ", "eighteen"),
+ 19: ("పంతొమ్మిది వందల|తొమ్మిది వందల", "(?:उन्नीस|उन्नीस) सौ", "தொள்ளாயிர", "ಒಂಬೈನೂರ|ಒಂಬತ್ತು ?ನೂರ|ಒಂಭೈನೂರ", "nineteen")}
+LG = [""]
+def century(out):   # each year 1100-1999 keeps its own hundreds; other centuries may not appear more often than in the text
+    l = ("te", "hi", "ta", "kn", "en").index(LG[0]) if LG[0] in ("te", "hi", "ta", "kn", "en") else -1
+    if l < 0: return True
+    for x, y in out:
+        Y = [int(z[:2]) for z in re.findall(r"(?<![\d.])(1[1-9]\d\d)(?![\d.]*\d)", re.sub(r"\d+,\d+", "", x))]; y = y.lower()
+        for c in set(Y):
+            if len(re.findall(CEN[c][l], y)) < Y.count(c): return False
+    return True
 def nopun(s):   # marks at the edges of words do not count, the words do; a dash alone is no word
     return " ".join(w for w in (z.strip(PU) for z in nrm(s.replace("…", "… ").replace("...", "… ")).split()) if w)
 def marks(s): return {m: s.count(m) for m in "?!…,."}
@@ -135,7 +155,7 @@ def one(j):
         if m and int(mid(m[-1])[1]) < 1900: break
         if m or any(nrm(z) == nrm(T) for z in c): P["same"] = P.get("same") or any(nrm(z) == nrm(T) for z in c); down()   # a long answer hides the button below
     if j.get("ask"):
-        P["got"] = got[-4:]; R_ = [(punok if j.get("pun") else numok)(T, z) for z in got]; k_ = [n for n, z in enumerate(R_) if not z[0]]
+        P["got"] = got[-4:]; LG[0] = j["n"].split("_")[1]; R_ = [(punok if j.get("pun") else numok)(T, z) for z in got]; R_ = [("wrong century", o) if not f and not century(o) else (f, o) for f, o in R_]; k_ = [n for n, z in enumerate(R_) if not z[0]]
         if k_: P["same"] = True; P["pairs"] = R_[k_[-1]][1]; P["marks"] = [marks(T), marks(got[k_[-1]])]; P["got"] = [got[k_[-1]]]; T = got[k_[-1]]
         elif "Read aloud" in c:
             if got and re.match(r"Sorry, I can.t", got[-1]): SKIP.add(j["n"])   # the app refuses this part: not asked again
@@ -144,6 +164,14 @@ def one(j):
     m = re.findall(r'content-desc="Read aloud"[^>]*bounds="([^"]+)"', x)
     if not j.get("ask"): P["same"] = P.get("same") or any(nrm(z) == nrm(T) for z in c)
     P_["taps"] = P["taps"] = []; snd, sec, ended, again = listen(tapread, 240); w = len(T.split()); P.update(sec=sec, ended=ended, words=w, again=again)
+    hol = 0
+    if snd:
+        a = array.array("h"); a.frombytes(snd[:len(snd) // 2 * 2]); B_ = 8820   # 50 ms pieces of 44100 stereo... two channels
+        L_ = [max(map(abs, a[z:z + B_ // 2:20]), default=0) > 300 for z in range(0, len(a), B_ // 2)]
+        while L_ and not L_[0]: L_.pop(0)
+        while L_ and not L_[-1]: L_.pop()
+        hol = round(1 - sum(L_) / len(L_), 2) if L_ else 1; P["holes"] = hol
+    if hol > .5: P["why"] = "sound full of holes"; SKIP.add(j["n"]); return P
     if not sec or not ended or sec < w * .22 or sec > w * .9 + 6: P["why"] = "sound short, cut or too long"; P["seen"] = [z[:40] for z in texts(ui_()) if z][-14:]; shot("nosound"); return P
     P["snd"] = snd; return P
 [sh(A + f"shell settings put global {z} 0") for z in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale")]; sh(A + "shell settings put global hide_error_dialogs 1"); sh(A + "shell settings put secure anr_show_background 0"); log("list", len(JB["jobs"])); note("ready"); H_ = health(); log("health", H_); note(H_); bad = 0; row = 0; n_ok = 0; todo = [j for j in JB["jobs"]]; TRY = {}; SKIP = set()
