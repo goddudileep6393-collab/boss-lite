@@ -171,7 +171,7 @@ def one(j):
         while L_ and not L_[0]: L_.pop(0)
         while L_ and not L_[-1]: L_.pop()
         hol = round(1 - sum(L_) / len(L_), 2) if L_ else 1; P["holes"] = hol
-    if hol > .5: P["why"] = "sound full of holes"; SKIP.add(j["n"]); return P
+    if hol > .35: P["why"] = "sound full of holes"; SKIP.add(j["n"]); return P
     if not sec or not ended or sec < w * .22 or sec > w * .9 + 6: P["why"] = "sound short, cut or too long"; P["seen"] = [z[:40] for z in texts(ui_()) if z][-14:]; shot("nosound"); return P
     P["snd"] = snd; return P
 [sh(A + f"shell settings put global {z} 0") for z in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale")]; sh(A + "shell settings put global hide_error_dialogs 1"); sh(A + "shell settings put secure anr_show_background 0"); log("list", len(JB["jobs"])); note("ready"); H_ = health(); log("health", H_); note(H_); bad = 0; row = 0; n_ok = 0; todo = [j for j in JB["jobs"]]; TRY = {}; SKIP = set()
