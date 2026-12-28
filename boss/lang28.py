@@ -233,17 +233,17 @@ def la_safe(n):
     finally: la_RUN.discard(n)
 if __name__=='__main__':
     S._refresh(True); threading.Thread(target=keeper,daemon=True).start()
-    POOL_=TPX(330)   # a script joins as soon as it is on the list; nobody waits for the slowest one
+    POOL_=TPX(450)   # a script joins as soon as it is on the list; nobody waits for the slowest one
     while True:
         try:
             c=la_ctl().get('lang') or {}; la_put({n:x for n,x in (c.get('put') or {}).items() if n not in la_RUN}); al=[f'{i}_{l}' for i in c.get('ids',[]) for l in la_NM if os.path.exists(O+f'{i}_{l}.json')]
             la_openread()
             T_=[n for n in al if n not in la_RUN and not (la_W.get(n,{}).get('ver')==4 and la_W[n]['h']==la_h(json.load(open(O+n+'.json',encoding='utf-8'))))]
             log('LANG new',len(T_),'running',len(la_RUN),'of',len(al),'pass',sum(la_W.get(n,{}).get('end')=='PASS' and la_W[n].get('ver')==4 for n in al))
-            dd_={n:json.load(open(O+n+'.json',encoding='utf-8')) for n in T_} if len(la_RUN)<300 else {}; op_=collections.Counter(n.rsplit('_',1)[0] for n in T_); sh_={n:la_marks(n,d) for n,d in dd_.items()}
+            dd_={n:json.load(open(O+n+'.json',encoding='utf-8')) for n in T_} if len(la_RUN)<420 else {}; op_=collections.Counter(n.rsplit('_',1)[0] for n in T_); sh_={n:la_marks(n,d) for n,d in dd_.items()}
             if dd_: log('LANG waiting: short checks',sum(bool(v) for v in sh_.values()),'full',sum(not v for v in sh_.values()))
             T_.sort(key=lambda n:(not sh_.get(n),op_[n.rsplit('_',1)[0]],n))   # short checks first, and the scripts with the fewest open languages
-            for n in T_[:max(0,300-len(la_RUN))] if dd_ else []: la_RUN.add(n); POOL_.submit(la_safe,n)
+            for n in T_[:max(0,420-len(la_RUN))] if dd_ else []: la_RUN.add(n); POOL_.submit(la_safe,n)
         except SystemExit: raise
         except Exception as e: log('LANG loop',type(e).__name__,str(e)[:120])
         time.sleep(60)
