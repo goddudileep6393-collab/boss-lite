@@ -40,6 +40,10 @@ def safe(a):
     except SystemExit: raise
     except Exception as e: log(*a,'error',type(e).__name__,str(e)[:80])
 S._refresh(True); threading.Thread(target=keeper,daemon=True).start(); log('FLOW to do',len(ids))
+try:   # 28 Dec: the English is read and accepted by the owner's agents: with story_off set this check rests, and the two log lines let the waiting jobs start at once
+    z_=S._ex(S.d.files().list(q=f"name='sign_ctl.json' and '{S.folder}' in parents and trashed=false",pageSize=1,fields='files(id)'))['files']; off_=bool(z_ and json.loads(S.d.files().get_media(fileId=z_[0]['id']).execute()).get('story_off'))
+except Exception as e: off_=False; log('off?',type(e).__name__)
+if off_: log('FLOW turn 0 off: English already accepted'); log('FLOW END',len(R)); os._exit(0)
 for turn in range(6):
     T=[(r,n) for r in ids[:20] for n in(1,2)]+[(r,1) for r in ids[20:]]+[(r,2) for r in ids[20:]]
     with TPX(400) as X: list(X.map(safe,T))
