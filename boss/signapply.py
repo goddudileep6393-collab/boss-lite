@@ -43,7 +43,7 @@ def one_(i, l, ch, D=None, tag='', loose=False):
             q = {m[1]: (m[2].upper(), m[3]) for m in re.finditer(r'(?m)^\W*CHECK\W*\|\W*(HOOK|M\d+)\W*\|\W*(OK|BAD)\b[ \t|:.\-–]*(.*)$', t or '')}
         else: q = {}
         got.update({k: v for k, v in c.items() if q.get(k, ('',))[0] == 'OK'}); spare.update(c)
-        if loose and go == 3: got = {**spare, **got}   # sync only: numbers and script are right; the two language readers judge these lines afterwards
+        if loose and go == 3: got = {**spare, **got}   # numbers and script are right; the two language readers judge these lines afterwards
         if len(got) == len(ch): dump(dict(key=key, new=got), p); return got
         note = '\nAN EARLIER TRY HAD THESE FAULTS, do better:\n' + '\n'.join(f'- {k}: {c.get(k, "(missing, or a number was wrong)")} ({q.get(k, ("", ""))[1]})' for k in ch if k not in got) + '\n'
     log(i, l, 'SA not good after 3 tries', [k for k in ch if k not in got]); return got
@@ -86,9 +86,9 @@ def verdict(v):
 FK = lambda v: hashlib.md5(json.dumps(v, sort_keys=True).encode()).hexdigest()[:8]
 def run(i, ch):
     try:
-        full = sorted(ch); fk = FK(ch); ls = langs(i); E = jl(O + f'{i}_{ls[0]}.json')['en']; ch = {k: v for k, v in ch.items() if k in E and v.strip() != E[k].strip()}; key = hashlib.md5(json.dumps(ch, sort_keys=True).encode()).hexdigest()[:6]
+        full = sorted(ch); fk = FK(ch) + 'L'; ls = langs(i); E = jl(O + f'{i}_{ls[0]}.json')['en']; ch = {k: v for k, v in ch.items() if k in E and v.strip() != E[k].strip()}; key = hashlib.md5(json.dumps(ch, sort_keys=True).encode()).hexdigest()[:6]
         if not ch or AP.get(i, {}).get('key') == key: return
-        with TPX(5) as x: R_ = dict(zip(ls, x.map(lambda l: one_(i, l, ch), ls)))
+        with TPX(5) as x: R_ = dict(zip(ls, x.map(lambda l: one_(i, l, ch, None, '', True), ls)))
         if any(R_[l] is None for l in ls): log(i, 'SA waits, a language has no answer yet'); return
         bad = {k for k in ch if any(k not in R_[l] for l in ls)}; pos = {k: n for n, k in enumerate(E)}
         while True:   # changed lines that stand side by side go in together or not at all
@@ -113,7 +113,8 @@ def job(i, v):
     try: run(i, v)
     finally:
         with BL: busy.discard(i)
-def done_(i, v): a = AP.get(i, {}); return a['fk'] == FK(v) if a.get('fk') else a.get('lines') == sorted(v)
+def done_(i, v):   # 28 Dec 11:50: 103 scripts waited for ever because ONE language refused a line three times. Now the third try goes in when numbers and script are right (the two language readers judge it afterwards), and lines dropped earlier are tried once more
+    a = AP.get(i, {}); k = a.get('fk'); return k in (FK(v), FK(v) + 'L') and (not a.get('dropped') or k.endswith('L')) if k else a.get('lines') == sorted(v) and not a.get('dropped')
 while True:
     try:
         c = ctl(); hand = c.get('hand', {}); skip = set(c.get('skip', []))
