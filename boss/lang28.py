@@ -210,11 +210,12 @@ def note(t):   # 27 Dec: 30 silent chats in a row -> 5 minutes without new chats
             MISS[0]+=1
             if MISS[0]>=30 and time.time()>PAUSE[0]: PAUSE[0]=time.time()+300; MISS[0]=0; log('30 chats silent even after reminders: pausing new chats for 5 minutes')
 def la_openread():
+    # 28 Dec 19:50: 96 files with readers' notes 7 and 8 (373 open lines) waited for nobody and held 66 scripts: they go the same way now (was: both 8 or more, 15 lines)
     # 28 Dec: 170 files (108 good stories) ended READ: both readers gave 8 or more, but a few lines were still named after four rounds. They waited for a hand reading that nobody did. Now the
     # last proofreaders (final28) and the two choosers (choose28) get them like a passed file, and every open line goes to the choosers with the readers' own better lines.
     ch_=0
     for n,w in list(la_W.items()):
-        if w.get('end')!='READ' or w.get('ver')!=4 or min(w.get('score') or [0])<8 or len(w.get('open') or [])>15 or n in la_RUN: continue
+        if w.get('end')!='READ' or w.get('ver')!=4 or min(w.get('score') or [0])<7 or len(w.get('open') or [])>45 or n in la_RUN: continue
         try: D=json.load(open(O+n+'.json',encoding='utf-8'))
         except Exception: continue
         if la_h(D)!=w['h']: continue
