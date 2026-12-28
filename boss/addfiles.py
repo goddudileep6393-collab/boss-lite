@@ -3,10 +3,23 @@ import os
 exec(open(os.path.dirname(os.path.abspath(__file__)) + '/signapply.py', encoding='utf-8').read().split("\nwhile True:")[0])
 def main_():   # inside a function: its short names hid a name the keep-alive thread uses
     B_ = O.rstrip('/').rsplit('/', 1)[0] + '/out/'
-    for i in ('006b', '014', '023b', '028', '030b', '036', '037'):   # lang/scope.json says TELUGU only: the copies this program added at 19:33 go away again (the originals stay in out/)
+    # 28 Dec 20:00 owner: a state topic that also belongs to the central syllabus is made in ALL languages (006b Article 371-D, 014 social reform, 023b dam safety law, 028 Buddhist sites and Roman trade, 030b capital and Reorganisation Act)
+    A5 = ('006b', '014', '023b', '028', '030b'); f_ = LV + 'lang/scope.json'; Z = jl(f_)
+    for i in A5: SC[i] = 'ALL'; Z[i] = 'ALL'
+    dump(Z, f_)
+    for i in ('036', '037'):   # state election promises and state pension: Telugu only
         for l in ('hi', 'ta', 'kn', 'ml'):
             p = O + f'{i}_{l}.json'
-            if SC.get(i) == 'TELUGU' and os.path.exists(p) and os.path.exists(B_ + f'{i}_{l}.json'): os.remove(p); log(i, l, 'ADD taken away again')
+            if os.path.exists(p) and os.path.exists(B_ + f'{i}_{l}.json'): os.remove(p); log(i, l, 'ADD taken away again')
+    for i in A5:
+        E = jl(O + f'{i}_te.json')['en']
+        for l in ('hi', 'ta', 'kn', 'ml'):
+            p, q = O + f'{i}_{l}.json', B_ + f'{i}_{l}.json'
+            if os.path.exists(p) or not os.path.exists(q): continue
+            D = jl(q)
+            if list(D['en']) != list(E) or any(not (D['tr'].get(k) or '').strip() for k in E): log(i, l, 'ADD not usable'); continue
+            dump(D, p); log(i, l, 'ADD done')
+    with TPX(5) as X_: list(X_.map(sync_, A5))
     try:
         i, l = '675b', 'ml'; p = O + f'{i}_{l}.json'
         if not os.path.exists(p):
