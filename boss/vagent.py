@@ -60,6 +60,7 @@ def warmcut(m, sr=44100, exp=4.0):   # second at which the story starts. m = one
             j = i
             while j < n and q[j]: j += 1
             t, d = (i - on) / 50, (j - i) / 50
+            if exp * .58 <= t <= exp * 1.35 and d >= .2 and j < n: return j / 50 - min(.08, d / 2)   # 28 Dec 20:15: the FIRST clear pause is the end of the opening (right in 21 of 21 raw takes); the longest one near the expected place ate first words such as "At last,"
             if exp * .68 <= t <= exp * 1.35 and d >= .08 and j < n:
                 w = min(d, .4) - .2 * abs(t - .93 * exp)
                 if best is None or w > best[0]: best = (w, j / 50 - min(.08, d / 2))
