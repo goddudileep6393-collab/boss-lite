@@ -52,17 +52,21 @@ def trim(x):
 # 28 Dec 07:20: the owner heard glitches. 9 of 10 of them sit in the first 3 seconds of a take (the phone is busy exactly then and loses bits of sound). So the voice first says two throwaway sentences of about 4.5 s;
 # they are cut off afterwards (on the laptop, from the untouched take) and the story starts in clean sound. No commas inside, so that the first real pause after 2.2 s is the right place.
 WARM = {"te": "నమస్కారం. ఈ రోజు మనం ఒక మంచి విషయాన్ని నెమ్మదిగా తెలుసుకుందాం.", "hi": "नमस्ते। आज हम एक अच्छी बात आराम से समझने वाले हैं।", "ta": "வணக்கம். இன்னைக்கு நாம ஒரு நல்ல விஷயத்தை நிதானமா தெரிஞ்சுக்கலாம்.", "kn": "ನಮಸ್ಕಾರ. ಇವತ್ತು ನಾವು ಒಂದು ಒಳ್ಳೆಯ ವಿಷಯವನ್ನ ನಿಧಾನವಾಗಿ ತಿಳ್ಕೊಳ್ಳೋಣ.", "en": "Hello. Today we are going to learn about one good thing slowly."}
-def warmcut(m, sr=44100, lo=2.2, hi=9):   # second at which the story starts (None = no clear pause). m = one channel
-    m = np.abs(np.asarray(m, float)); k = sr // 50; n = min(len(m), int(sr * (hi + 2))) // k; e = m[:n * k].reshape(n, k).max(1); q = e <= max(e.max() * 0.018, 1e-9)
-    on = int(np.argmin(q)); i = on
+def warmcut(m, sr=44100, exp=4.0):   # second at which the story starts. m = one channel; exp = how long the opening should last at this take's own speed. 28 Dec 08:00: the pause after it is often only 0.1-0.2 s: take the clearest pause near the expected place
+    m = np.abs(np.asarray(m, float)); k = sr // 50; n = min(len(m), int(sr * (exp * 1.4 + 3))) // k; e = m[:n * k].reshape(n, k).max(1); q = e <= max(e.max() * 0.018, 1e-9)
+    on = int(np.argmin(q)); i = on; best = None
     while i < n:
         if q[i]:
             j = i
             while j < n and q[j]: j += 1
-            if (i - on) / 50 >= lo and (j - i) / 50 >= .24 and j < n: return (j / 50 - .08) if (i - on) / 50 <= hi else None
+            t, d = (i - on) / 50, (j - i) / 50
+            if exp * .68 <= t <= exp * 1.35 and d >= .08 and j < n:
+                w = min(d, .4) - .2 * abs(t - .93 * exp)
+                if best is None or w > best[0]: best = (w, j / 50 - min(.08, d / 2))
             i = j
         else: i += 1
-    return None
+    return best and best[1]
+def openlen(l, text, sec, greet=False): w = WARM[l].split()[0] if greet else WARM[l]; return len(w) * sec / (len(w) + len(text))
 def breaks(m, sr=44100, th=.004):   # lost bits of sound: the voice has nothing above 16.5 kHz, a break always has. Returns their times
     m = np.asarray(m, float); r = np.sqrt((m[np.abs(m) > .01] ** 2).mean()) if (np.abs(m) > .01).any() else 1; f = np.fft.rfft(m * (10 ** (-17 / 20) / r)); f[:int(len(f) * 16500 / (sr / 2))] = 0; h = np.abs(np.fft.irfft(f, len(m))); k = 44; n = len(h) // k
     w = np.where(h[:n * k].reshape(n, k).max(1) > th)[0]; g = [int(z) for y, z in enumerate(w) if y == 0 or z - w[y - 1] > 3]; return [z * k / sr for z in g]
@@ -86,7 +90,7 @@ def one(j):
     if not end or sec < P["words"] * .3 or sec > P["words"] * 1.05 + 15: P["why"] = "short, cut or too long"; shot("nosound")
     elif P["holes"] > 1: P["why"] = "glitches"
     if P["warm"] and len(x):
-        m = x[::2].astype(float) / 32768; c = warmcut(m); P["cut"] = c and round(c, 2)
+        m = x[::2].astype(float) / 32768; c = warmcut(m, exp=openlen(j["l"], j["t"], len(m) / 44100)); P["cut"] = c and round(c, 2)
         if c is None: P["why"] = P["why"] or "no pause after the opening"
         else:
             B = breaks(m); P["early"] = sum(t < c for t in B); P["late"] = sum(t >= c for t in B); sec -= c
