@@ -151,7 +151,7 @@ while time.time() < END - 400:
     except Exception as e: log("list kept", type(e).__name__)
     if JB.get("stop"): note("asked to stop"); break
     H = have(); L = [j for j in sorted(JB["jobs"], key=lambda j: (j["pri"], j["n"])) if j["n"] + ".mp3" not in H and TRY.get(j["n"], 0) < 3]
-    G_ = []; [G_.append(j["g"]) for j in sorted(JB["jobs"], key=lambda j: (j["pri"], j["n"])) if j["g"] not in G_]; G_ = {g: i for i, g in enumerate(G_)}; L = ([j for j in L if G_[j["g"]] % OF == NUM - 1] or L[-1:]) if NUM <= OF else [j for j in L if j["l"] == "te" and G_[j["g"]] % 150 >= 60 and G_[j["g"]] % 8 == NUM % 8] if FAST else sorted([j for j in L if G_[j["g"]] % 2 == NUM % 2], key=lambda j: (j["l"] != "te", -G_[j["g"]], j["n"]))   # 28 Dec: phones above OF are helpers: Telugu first, from the far end of the list; one phone speaks all parts of one script
+    G_ = []; [G_.append(j["g"]) for j in sorted(JB["jobs"], key=lambda j: (j["pri"], j["n"])) if j["g"] not in G_]; G_ = {g: i for i, g in enumerate(G_)}; L = ([j for j in L if G_[j["g"]] % OF == NUM - 1] or L[-1:]) if NUM <= OF else ([j for j in L if j["l"] == "te" and G_[j["g"]] % OF == (NUM - 101) % OF] or [j for j in L if j["l"] == "te"] or L) if FAST else sorted([j for j in L if G_[j["g"]] % 2 == NUM % 2], key=lambda j: (j["l"] != "te", -G_[j["g"]], j["n"]))   # 28 Dec: phones above OF are helpers: Telugu first, from the far end of the list; one phone speaks all parts of one script
     if not L: log("nothing left"); break
     j = L[0]; TRY[j["n"]] = TRY.get(j["n"], 0) + 1
     try: P = many(j) if j.get("s") else one(j)
