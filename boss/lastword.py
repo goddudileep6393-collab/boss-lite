@@ -41,6 +41,8 @@ def tool(p, folder, N):
     say(folder, 'to do', len(N))
     try: say(p, 'rc', subprocess.run([sys.executable, '-u', p, 'pilot', ','.join(N)], timeout=3600, env=NEWQ).returncode)
     except subprocess.TimeoutExpired: say(p, 'over an hour')
+# 29 Dec 00:15: OFF. The languages now pass lang28 -> final28 -> choose28 and the owner's agent; after a boss change-over this program rewrote lines of scripts that had already passed (006b, 014, 023b, 028, 030b).
+while True: say('LASTWORD off: the languages are passed by lang28/final28/choose28'); time.sleep(1800)
 while busy_(): time.sleep(20)
 once()
 while True:
