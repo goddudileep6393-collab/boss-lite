@@ -71,18 +71,24 @@ def openlen(l, text, sec, greet=False): w = WARM[l].split()[0] if greet else WAR
 def breaks(m, sr=44100, th=.004):   # lost bits of sound: the voice has nothing above 16.5 kHz, a break always has. Returns their times
     m = np.asarray(m, float); r = np.sqrt((m[np.abs(m) > .01] ** 2).mean()) if (np.abs(m) > .01).any() else 1; f = np.fft.rfft(m * (10 ** (-17 / 20) / r)); f[:int(len(f) * 16500 / (sr / 2))] = 0; h = np.abs(np.fft.irfft(f, len(m))); k = 44; n = len(h) // k
     w = np.where(h[:n * k].reshape(n, k).max(1) > th)[0]; g = [int(z) for y, z in enumerate(w) if y == 0 or z - w[y - 1] > 3]; return [z * k / sr for z in g]
+# 28 Dec 22:10 FAST (phones numbered 101+): inside the open call the next sentence is pasted without reading the screen twice. Same text, same opening, same prompt, same sound checks. After any bad sentence the next try goes the old careful way.
+FAST = NUM > 100; HOT = [False]; SPENT = []
 def one(j):
-    P = {"why": "", "words": len(j["t"].split())}; front(); x = ui_()
-    if not incall(x):
+    t0 = time.time(); hot = FAST and HOT[0] and bool(j.get("s")); HOT[0] = False; P = one_(j, hot); HOT[0] = not P["why"]; SPENT.append([hot, round(time.time() - t0, 1), P.get("sec", 0), P["why"]]); return P
+def one_(j, hot=False):
+    P = {"why": "", "words": len(j["t"].split())}
+    if not hot: front()
+    x = "" if hot else ui_()
+    if not hot and not incall(x):
         P["new call"] = True
         if not (opencall() or opencall()): P["why"] = "call did not open"; shot("nocall"); return P
-    typed = lambda z: any("last line." in n for n, _ in boxes(z)) or z.count("last line.") > x.count("last line."); adb("shell", "input", "tap", "131", "715"); time.sleep(1.5 if j.get("s") else 3); ST.setClipboard(pb.ClipData(text=(WARM[j["l"]] + "\n\n" if j["l"] in WARM else "") + j["t"] + JB["prompt"].replace("{L}", j["lang"])), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(2)
+    typed = lambda z: any("last line." in n for n, _ in boxes(z)) or z.count("last line.") > x.count("last line."); adb("shell", "input", "tap", "131", "715"); time.sleep(.7 if hot else 1.5 if j.get("s") else 3); ST.setClipboard(pb.ClipData(text=(WARM[j["l"]] + "\n\n" if j["l"] in WARM else "") + j["t"] + JB["prompt"].replace("{L}", j["lang"])), timeout=10); time.sleep(.4 if hot else .6); adb("shell", "input", "keyevent", "279"); time.sleep(1 if hot else 2)
     zz = ""
-    for _ in range(3):   # 28 Dec: the pictures show the text WAS there; the screen reading just failed, so read again before giving up
+    for _ in range(0 if hot else 3):   # 28 Dec: the pictures show the text WAS there; the screen reading just failed, so read again before giving up
         zz = ui_() or ""
         if typed(zz): break
         time.sleep(1.5)
-    if not typed(zz): P["screen"] = [len(zz), zz.count("last line"), x.count("last line.")]; P["why"] = "not typed"; shot("nottyped"); adb("shell", f"am force-stop {PK}"); return P
+    if not hot and not typed(zz): P["screen"] = [len(zz), zz.count("last line"), x.count("last line.")]; P["why"] = "not typed"; shot("nottyped"); adb("shell", f"am force-stop {PK}"); return P
     R = rec_on(); P["talking"] = still(R, 1.2 if j.get("s") else 2.5, 25, 1.2 if j.get("s") else 3); R["seen"] = R["last"] = 0; R["b"].clear(); adb("shell", "input keyevent 66 3")   # 28 Dec: after a part the voice asks "what next?" in English: let it finish, keep only the sound after the text is sent
     end = still(R, 2.2 if j.get("s") else 4.5, 90 + P["words"] * 1.1, 45); x = trim(rec_off(R)); P["warm"] = 2 if j["l"] in WARM else 0; sec = len(x) / 88200; P.update(sec=round(sec, 1), ended=end, holes=holes(x) if len(x) else 0)
     if P["holes"]:
@@ -124,7 +130,7 @@ def many(j):
     gap = lambda t: np.zeros((int((.6 if t.rstrip('"”’').endswith(("?", "!")) else .45) * 44100), 2)); Z = []
     for i, t in enumerate(L): Z += [K[i][0]] + ([gap(t)] if i < len(L) - 1 else [])
     z = np.concatenate(Z); z = np.clip(z, -32000, 32000).astype(np.int16).reshape(-1); sec = len(z) / 88200; SAID.pop(j["n"], None)
-    P = {"why": "", "words": len(j["t"].split()), "sent": len(L), "refused": refused, "took": round(time.time() - t0), "warm": 0, "sec": round(sec, 1), "holes": holes(z), "late": sum(b for _, b in [K[i] for i in range(len(L))]), "cps": round(len(j["t"]) / max(1, sec), 1), "snd": z}
+    P = {"why": "", "words": len(j["t"].split()), "sent": len(L), "refused": refused, "spent": SPENT[-len(L) - len(refused):], "took": round(time.time() - t0), "warm": 0, "sec": round(sec, 1), "holes": holes(z), "late": sum(b for _, b in [K[i] for i in range(len(L))]), "cps": round(len(j["t"]) / max(1, sec), 1), "snd": z}
     return P
 def loud(x):   # one fixed gain for the whole script, so the emotion stays; only the very highest peaks are held
     m = x[::2].astype(float); v = np.abs(m); r = np.sqrt((m[v > 300] ** 2).mean()); return round(20 * np.log10(10 ** (-17 / 20) * 32768 / r), 1)
@@ -134,7 +140,7 @@ while time.time() < END - 400:
     except Exception as e: log("list kept", type(e).__name__)
     if JB.get("stop"): note("asked to stop"); break
     H = have(); L = [j for j in sorted(JB["jobs"], key=lambda j: (j["pri"], j["n"])) if j["n"] + ".mp3" not in H and TRY.get(j["n"], 0) < 3]
-    G_ = []; [G_.append(j["g"]) for j in sorted(JB["jobs"], key=lambda j: (j["pri"], j["n"])) if j["g"] not in G_]; G_ = {g: i for i, g in enumerate(G_)}; L = ([j for j in L if G_[j["g"]] % OF == NUM - 1] or L[-1:]) if NUM <= OF else sorted([j for j in L if G_[j["g"]] % 2 == NUM % 2], key=lambda j: (j["l"] != "te", -G_[j["g"]], j["n"]))   # 28 Dec: phones above OF are helpers: Telugu first, from the far end of the list; one phone speaks all parts of one script
+    G_ = []; [G_.append(j["g"]) for j in sorted(JB["jobs"], key=lambda j: (j["pri"], j["n"])) if j["g"] not in G_]; G_ = {g: i for i, g in enumerate(G_)}; L = ([j for j in L if G_[j["g"]] % OF == NUM - 1] or L[-1:]) if NUM <= OF else [j for j in L if j["l"] == "te" and G_[j["g"]] % 150 >= 60 and G_[j["g"]] % 4 == NUM % 4] if FAST else sorted([j for j in L if G_[j["g"]] % 2 == NUM % 2], key=lambda j: (j["l"] != "te", -G_[j["g"]], j["n"]))   # 28 Dec: phones above OF are helpers: Telugu first, from the far end of the list; one phone speaks all parts of one script
     if not L: log("nothing left"); break
     j = L[0]; TRY[j["n"]] = TRY.get(j["n"], 0) + 1
     try: P = many(j) if j.get("s") else one(j)
