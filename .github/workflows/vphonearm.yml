@@ -6,6 +6,10 @@ on:
 permissions: {contents: read}
 jobs:
   run:
+    strategy:
+      fail-fast: false
+      matrix:
+        phones: [1, 2, 3]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
     steps:
@@ -15,5 +19,6 @@ jobs:
       - run: pip install -q google-api-python-client google-auth > /dev/null
       - run: python -u boss/vphone_arm.py
         env:
+          PHONES: ${{ matrix.phones }}
           TAG: ${{ inputs.tag }}
           DRIVE_LANE: ${{ secrets.DRIVE_LANE }}

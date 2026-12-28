@@ -36,14 +36,18 @@ def look(k, A, n):
     f = f"{W}out/p{k}_{n}"; sh(A + f"exec-out screencap -p > {f}.png", 40); t = time.time(); sh(A + "shell uiautomator dump /sdcard/u.xml", 40); d = round(time.time() - t, 1); sh(A + f"pull /sdcard/u.xml {f}.xml", 20)
     x = open(f + ".xml", encoding="utf-8", errors="replace").read() if os.path.exists(f + ".xml") else ""
     log("phone", k, n, "app running", bool(sh(A + f"shell pidof {PK}")), "| screen read s", d, "| texts", len(re.findall(r'text="[^"]+"', x)), "| login screen", "Log in or create" in x or "Get started" in x or "Log in" in x, "| frozen", "responding" in x)
-PH = {}
-for k in (1, 2, 3):
-    A = start(k)
-    if not A: break
-    PH[k] = A; sh(A + "logcat -c"); sh(A + f"shell monkey -p {PK} -c android.intent.category.LAUNCHER 1"); time.sleep(35)
-    for q, a in PH.items(): look(q, a, f"with{len(PH)}")
-    log(len(PH), "PHONES ON | machine busy %", busy(), "| memory free GB", sh("free -g | awk 'NR==2{print $7}'"))
+# 29 Dec 05:20 owner: three machines at once, with 1, 2 and 3 phones. All phones of a machine start together
+from concurrent.futures import ThreadPoolExecutor
+NP = int(os.environ.get("PHONES") or 1)
+with ThreadPoolExecutor(NP) as X: PH = {k: a for k, a in zip(range(1, NP + 1), X.map(start, range(1, NP + 1))) if a}
+log("PHONES ready", len(PH), "of", NP)
+for rnd in (1, 2, 3):   # the app is opened fresh three times on all phones together
+    for A in PH.values(): sh(A + f"shell am force-stop {PK}"); sh(A + f"shell monkey -p {PK} -c android.intent.category.LAUNCHER 1")
+    log("round", rnd, "opening: machine busy %", busy()); time.sleep(20)
+    if PH:
+        with ThreadPoolExecutor(NP) as X: list(X.map(lambda z: look(z[0], z[1], f"round{rnd}"), PH.items()))
+    log("round", rnd, "waiting: machine busy %", busy(), "| memory free GB", sh("free -g | awk 'NR==2{print $7}'"))
 for k, A in PH.items():
     L = sh(A + "logcat -d -t 6000", 60); open(f"{W}out/log{k}.txt", "w").write(L); log("phone", k, "crash lines", len(re.findall(r"FATAL EXCEPTION|Fatal signal", L)), "| sound outputs", sh(A + "shell dumpsys media.audio_flinger | grep -c 'Output thread'"))
-sh(f"cd {W} && tar czf out.tgz out"); n = "vphone_out_arm_" + time.strftime("%H%M%S") + ".tgz"
+sh(f"cd {W} && tar czf out.tgz out"); n = f"vphone_out_arm{NP}_" + time.strftime("%H%M%S") + ".tgz"
 D.d.files().create(body={"name": n, "parents": [FOLDER]}, media_body=MediaFileUpload(W + "out.tgz"), fields="id").execute(num_retries=5); log("saved", n)
