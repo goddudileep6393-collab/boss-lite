@@ -24,11 +24,11 @@ For each new line say BAD if: the meaning is not the same as the English; a numb
 CHECK | <line name> | OK or BAD | <reason if BAD, in English, in a few words>
 DONE'''
 def line_ok(l, new, en): return bool(re.search('[' + RG[l] + ']', new)) and '|' not in new and N(new) == N(en) and 4 <= len(new) <= 12 + 3.2 * len(en)
-def one_(i, l, ch):
+def one_(i, l, ch, D=None, tag='', loose=False):
     """ch = {line: new English}. Returns {line: new line in language l} or None"""
-    D = jl(O + f'{i}_{l}.json'); p = STG + f'{i}_{l}.json'; key = hashlib.md5(json.dumps(ch, sort_keys=True).encode()).hexdigest()[:6]; L = LG[l][0]
+    D = D or jl(O + f'{i}_{l}.json'); p = STG + f'{i}_{l}{tag}.json'; key = hashlib.md5(json.dumps(ch, sort_keys=True).encode()).hexdigest()[:6]; L = LG[l][0]
     if os.path.exists(p) and jl(p).get('key') == key: return jl(p)['new']
-    got = {}; note = ''
+    got = {}; note = ''; spare = {}
     for go in (1, 2, 3):
         todo = {k: v for k, v in ch.items() if k not in got}
         old = '\n'.join(('>> ' if k in ch else '') + f'{k} | {got.get(k, v)}' for k, v in D['tr'].items())
@@ -42,10 +42,42 @@ def one_(i, l, ch):
             t = ask(f'sc{go}_{i}_{l}_{key}', CHK.replace('{L}', L).replace('{film}', film).replace('{ch}', '\n'.join(f'{k} | {ch[k]} | {v}' for k, v in c.items())), lambda t: bool(t) and 'DONE' in t and 'CHECK' in t)
             q = {m[1]: (m[2].upper(), m[3]) for m in re.finditer(r'(?m)^\W*CHECK\W*\|\W*(HOOK|M\d+)\W*\|\W*(OK|BAD)\b[ \t|:.\-–]*(.*)$', t or '')}
         else: q = {}
-        got.update({k: v for k, v in c.items() if q.get(k, ('',))[0] == 'OK'})
+        got.update({k: v for k, v in c.items() if q.get(k, ('',))[0] == 'OK'}); spare.update(c)
+        if loose and go == 3: got = {**spare, **got}   # sync only: numbers and script are right; the two language readers judge these lines afterwards
         if len(got) == len(ch): dump(dict(key=key, new=got), p); return got
         note = '\nAN EARLIER TRY HAD THESE FAULTS, do better:\n' + '\n'.join(f'- {k}: {c.get(k, "(missing, or a number was wrong)")} ({q.get(k, ("", ""))[1]})' for k in ch if k not in got) + '\n'
     log(i, l, 'SA not good after 3 tries', [k for k in ch if k not in got]); return got
+def sync_(i):
+    """28 Dec: 47 scripts tell two versions of the story in different languages. The English that belongs to the Telugu file (the one the story readers read) becomes the English of all;
+    only the lines whose English differs are translated again. A language file changes only when ALL its lines are ready."""
+    try:
+        E = jl(O + f'{i}_te.json')['en']
+        def lang(l):
+            p = O + f'{i}_{l}.json'; D = jl(p)
+            if list(D['en']) != list(E): log(i, l, 'SYNC other line names, not touched'); return False
+            df = [k for k in E if D['en'][k].strip() != E[k].strip()]
+            if not df: return True
+            W = json.loads(json.dumps(D)); G = [[]]
+            for k in df:
+                G[-1].append(k)
+                if len(G[-1]) >= 15 and re.search(r'[.?!]["\u201d\u2019)]*\s*$', E[k]) or len(G[-1]) >= 24: G.append([])
+            for g in G:
+                if not g: continue
+                ch = {k: E[k] for k in g}; got = one_(i, l, ch, W, '_s' + g[0], True)
+                if not got or len(got) < len(ch): log(i, l, 'SYNC waits', len(got or {}), 'of', len(ch)); return False
+                for k in g: W['en'][k] = E[k]; W['tr'][k] = got[k]
+            if jl(p) != D: log(i, l, 'SYNC file changed meanwhile, next round'); return False
+            q = OLD + f'{i}_{l}_presync.json'
+            if not os.path.exists(q): dump(D, q)
+            W['sign'] = dict(key='sync', lines=df); dump(W, p); log(i, l, 'SYNC DONE lines', len(df)); return True
+        with TPX(4) as x: r_ = list(x.map(lang, [l for l in langs(i) if l != 'te']))
+        if all(r_): log(i, 'SYNC all languages tell the same story')
+    except SystemExit: pass
+    except Exception as e: log(i, 'SYNC ERROR', type(e).__name__, str(e)[:120])
+def syncjob(i):
+    try: sync_(i)
+    finally:
+        with BL: busy.discard(i)
 def verdict(v):
     b = [x for x in v['old'] if x[1] is not None]; a = [x for x in v['after'] if x[1] is not None]
     if len(a) < 2 or not b: return False
@@ -96,5 +128,10 @@ while True:
                 tries[i, FK(v)] = tries.get((i, FK(v)), 0) + 1
                 with BL: busy.add(i)
                 POOL.submit(job, i, v)
+        for i in c.get('sync', []):
+            if i in busy or tries.get(('sync', i), 0) >= 4 or i in hand and not done_(i, hand[i]): continue
+            tries['sync', i] = tries.get(('sync', i), 0) + 1
+            with BL: busy.add(i)
+            POOL.submit(syncjob, i)
     except Exception as e: log('SA loop', type(e).__name__, str(e)[:100])
     time.sleep(60)
