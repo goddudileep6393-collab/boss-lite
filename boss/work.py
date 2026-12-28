@@ -31,9 +31,34 @@ def stopped(): return bool(ls(f"'{FOLDER}' in parents and name='STOP_{LANE}'"))
 def restore():
     os.makedirs(MB, exist_ok=True)
     parts = files("pack_") + files("state_")
-    for f in parts:
-        fetch(f, "/tmp/part.tgz")
-        with tarfile.open("/tmp/part.tgz", "r:gz") as t: t.extractall(MB, filter="data")
+    # 28 Dec: 458 saves were loaded one after another (about 17 minutes, all workers idle). Now 8 are downloaded side by side; they are still unpacked strictly in the old order.
+    import threading; from concurrent.futures import ThreadPoolExecutor
+    loc = threading.local(); room = threading.Semaphore(24)   # at most 24 downloaded saves wait on the disk
+    def get(n, f):
+        for k in range(5):
+            try:
+                if k or not hasattr(loc, "d"): loc.d = LaneS3()
+                p = f"/tmp/part_{n}.tgz"
+                with open(p, "wb") as out:
+                    dl = MediaIoBaseDownload(out, loc.d.d.files().get_media(fileId=f["id"]), chunksize=32 << 20); done = False
+                    while not done: _, done = dl.next_chunk(num_retries=5)
+                assert os.path.getsize(p) == int(f["size"]), "size differs"
+                return p
+            except Exception as e:
+                say("load again", f["name"], type(e).__name__)
+                if k == 4: raise   # a save that cannot be loaded must stop the start, never be skipped
+                time.sleep(5 * (k + 1))
+    with ThreadPoolExecutor(8) as ex:
+        W = []
+        def feed():
+            for n, f in enumerate(parts): room.acquire(); W.append(ex.submit(get, n, f))
+        th = threading.Thread(target=feed, daemon=True); th.start()
+        for n in range(len(parts)):
+            while len(W) <= n: time.sleep(0.05)
+            try: p = W[n].result()
+            except Exception: os._exit(1)
+            with tarfile.open(p, "r:gz") as t: t.extractall(MB, filter="data")
+            os.remove(p); room.release()
     say("restored parts", len(parts), "| files", sum(len(x[2]) for x in os.walk(MB)))
 
 def edit(path, old, new, need=True):
