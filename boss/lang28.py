@@ -113,33 +113,48 @@ def la_bad(l,run,T,new):
         if a!=l and re.search('['+RG[a].replace('\u0964','')+']',re.sub('[\u0964\u0965]','',n)): return 'letters of another language'
     return ''
 la_show=lambda en,T,K,mark=():'\n'.join(('>> ' if k in mark else '')+f'{k} | {en[k].strip()} | {T[k].strip()}' for k in K)
-def la_read(q,n,l,en,T,K):
-    t=ask(q,la_F.replace('{L}',la_NM[l]).replace('{film}',la_show(en,T,K)),lambda t:bool(t) and 'DONE' in t[-400:] and 'SCORE' in t and 'FAULT' in t and len(re.findall(r'(?m)^\W*WEAK\W*\|',t))>=5)   # an answer without the weakest lines is a lazy answer
+def la_read(q,n,l,en,T,K,mark=None):
+    pr=la_F
+    if mark:   # 28 Dec 16:00: this film was read in full and passed; only the marked lines are new since then
+        nw_=min(8,max(2,-(-len(mark)//2)))
+        pr=pr.replace('Find the {L} lines that a good','Most of this film was checked before and is fine. Only the lines marked >> are NEW, and nobody has checked them: compare each one word by word with its English, say it aloud together with the line before and the line after it, and see that it joins them.\nAmong the lines marked >> find the {L} lines that a good').replace('Then ALWAYS name the 8 weakest lines of the film',f'Then ALWAYS name the {nw_} weakest of the lines marked >>').replace('SCORE | <1 to 10: how natural and clear is it','SCORE | <1 to 10: how natural and clear are the marked lines')
+    t=ask(q,pr.replace('{L}',la_NM[l]).replace('{film}',la_show(en,T,K,mark or ())),lambda t:bool(t) and 'DONE' in t[-400:] and 'SCORE' in t and 'FAULT' in t and len(re.findall(r'(?m)^\W*WEAK\W*\|',t))>=(min(5,nw_) if mark else 5))   # an answer without the weakest lines is a lazy answer
     if not t: return None
     ww=[(m[1],float(m[2]),m[3].strip(' *'),m[4].strip(' *')) for m in re.finditer(r'(?m)^\W*WEAK\W*\|\W*(HOOK|M\d+)\W*\|\W*(\d+(?:\.\d+)?)\W*\|([^|\n]*)\|\s*(.+?)\s*$',t) if m[1] in T]
     F=[(m[1],m[2],m[3].strip(' *'),m[4].strip(' *')) for m in re.finditer(rf'(?m)^\W*FAULT\W*\|\W*(HOOK|M\d+)\W*\|\W*({la_KIND})\W*\|([^|\n]*)\|\s*(.+?)\s*$',t) if m[1] in T]
-    F+=[(k,'UNCLEAR' if g<=5 else 'WEAK',w,b) for k,g,w,b in ww if g<=7 and k not in {x[0] for x in F}]; s=re.findall(r'(?m)^\W*SCORE\W*\|\W*(\d+(?:\.\d+)?)',t); return F,float(s[-1]) if s else 0
+    F+=[(k,'UNCLEAR' if g<=5 else 'WEAK',w,b) for k,g,w,b in ww if g<=7 and k not in {x[0] for x in F}]; s=re.findall(r'(?m)^\W*SCORE\W*\|\W*(\d+(?:\.\d+)?)',t)
+    if mark: F=[x for x in F if x[0] in mark or x[1] in('MEANING','UNCLEAR') and any(K[z] in mark for z in (K.index(x[0])-1,K.index(x[0])+1) if 0<=z<len(K))]
+    return F,float(s[-1]) if s else 0
 def la_save(n,d):
     with la_L: la_W[n]=d; json.dump(la_W,open(LF+'.t','w',encoding='utf-8'),ensure_ascii=False); os.replace(LF+'.t',LF)
 la_h=lambda D:hashlib.md5((' '.join(D['en'].values())+' '.join(D['tr'].values())).encode()).hexdigest()[:6]
+la_BASE=json.load(open(os.path.dirname(os.path.abspath(__file__))+'/base_h.json',encoding='utf-8')) if os.path.exists(os.path.dirname(os.path.abspath(__file__))+'/base_h.json') else {}
+la_x=lambda t:hashlib.md5((t or '').strip().encode()).hexdigest()[:5]
+def la_marks(n,D):
+    # 28 Dec: a film that PASSED as a whole and then got a few new lines was read again from the start by five to ten readers. Now only the new lines are read (with the whole film around them).
+    # base_h.json = fingerprints of every line on 27 Dec 05:01, before all these passes: a line that differs from it and is not a line this check itself accepted is counted as new, so nothing new can be missed.
+    w=la_W.get(n) or {}; b=la_BASE.get(n); K=list(D['en'])
+    if not b or w.get('end')!='PASS' or w.get('ver')!=4 or str(w.get('at'))<'2026-12-27 05:05' or len(b)!=2*5*len(K) or set(K)!=set(D['tr']): return None
+    nw=w.get('new') or {}; M=[k for x,k in enumerate(K) if la_x(D['en'][k])!=b[10*x:10*x+5] or la_x(D['tr'][k])!=b[10*x+5:10*x+10] and (D['tr'][k] or '').strip()!=(nw.get(k) or '').strip() or k in nw and (D['tr'][k] or '').strip()!=nw[k].strip()]
+    return set(M) if 0<len(M)<=min(35,.4*len(K)) else None
 def la_one(n):
     i,l=n.rsplit('_',1); D=json.load(open(O+n+'.json',encoding='utf-8')); en,T0=D['en'],{k:(v or '').strip() for k,v in D['tr'].items()}; K=list(en); h=la_h(D); L=la_NM[l]
     if la_W.get(n,{}).get('h')==h and la_W[n].get('ver')==4: return
     if set(K)!=set(T0): log(n,'LA line names differ'); return
-    T=dict(T0); R_=[]; log_=[]; first=None; keep=set()
+    T=dict(T0); R_=[]; log_=[]; first=None; keep=set(); MK=la_marks(n,D); r0_=1 if MK else 2; mh_=hashlib.md5(' '.join(sorted(MK)).encode()).hexdigest()[:3] if MK else ''
     for rnd in (1,2,3,4):
         c=hashlib.md5(('v4'+' '.join(T.values())).encode()).hexdigest()[:6]
-        with TPX(3) as X_: V=list(X_.map(lambda j:la_read(f'la{j}_{n}_{c}',n,l,en,T,K),(1,2,3) if rnd==1 else (1,2)))
+        with TPX(3) as X_: V=list(X_.map(lambda j:la_read(f'lb{j}_{n}_{c}{mh_}' if MK else f'la{j}_{n}_{c}',n,l,en,T,K,MK),(1,2,3) if rnd==1 and not MK else (1,2)))
         if any(v is None for v in V): log(n,'LA waits for a reader'); return
-        sc=[v[1] for v in V]; must=la_must(l,en,T); first=first or sc; hit={}
+        sc=[v[1] for v in V]; must=la_must(l,en,T); must={k:v for k,v in must.items() if not MK or k in MK}; first=first or sc; hit={}
         for F,_ in V:
             for k,kd,w,b in F: hit.setdefault(k,[]).append((kd,w,b))
         both={k for k in hit if sum(any(f[0]==k and f[1] in('MEANING','UNCLEAR') for f in F) for F,_ in V)>1}   # two different readers call this line wrong or unclear
         hard={k for k,z in hit.items() if any(x[0] in('MEANING','UNCLEAR') for x in z) or len(z)>1}; R_.append(dict(score=sc,faults={k:z for k,z in hit.items()},must=must))
-        if not must and min(sc)>=8 and not (hard-keep) and (rnd>1 or not (set(hit)-keep)): la_save(n,dict(ver=4,h=h,end='PASS',first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG PASS',first,'->',sc,'lines',sum(T[k]!=T0[k] for k in K)); return
+        if not must and min(sc)>=8 and not (hard-keep) and (rnd>=r0_ or not (set(hit)-keep)): la_save(n,dict(ver=4,h=h,end='PASS',**({'short':len(MK)} if MK else {}),first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG PASS',first,'->',sc,'lines',sum(T[k]!=T0[k] for k in K)); return
         if rnd==4: break
         todo=set(hit)|set(must)
-        if rnd>1 and min(sc)>=8: todo=hard|set(must)   # 27 Dec 14:00: from the second reading on only lines called wrong, unclear or named twice; two thirds of the later repairs were only taste
+        if rnd>=r0_ and min(sc)>=8: todo=hard|set(must)   # 27 Dec 14:00: from the second reading on only lines called wrong, unclear or named twice; two thirds of the later repairs were only taste
         if not todo: continue
         why='\n'.join([f'{k}: {x[0]}, {x[1]}. Suggestion: {x[2]}' for k in K for x in hit.get(k,[])]+[f'{k}: MUST be repaired: {w}' for k,w in must.items()]); note=''; ok_={}
         for go in (1,2):
@@ -175,8 +190,8 @@ def la_one(n):
         T.update(ok_)
         # 27 Dec: every fresh reader names other small lines, so asking for a film without any remark never ends. From the second reading on: both readers give 8 or more,
         # no line is called wrong by both, and EVERY named line was repaired or cleared by the blind judge -> the film passes without one more full reading.
-        if rnd>=2 and min(sc)>=8 and not both and not [k for k in todo if k not in ok_] and not la_must(l,en,T):
-            la_save(n,dict(ver=4,h=h,end='PASS',settled=sorted(todo,key=K.index),first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG PASS',first,'->',sc,'lines',sum(T[k]!=T0[k] for k in K),'settled',len(todo)); return
+        if rnd>=r0_ and min(sc)>=8 and not both and not [k for k in todo if k not in ok_] and not [k for k in la_must(l,en,T) if not MK or k in MK]:
+            la_save(n,dict(ver=4,h=h,end='PASS',**({'short':len(MK)} if MK else {}),settled=sorted(todo,key=K.index),first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG PASS',first,'->',sc,'lines',sum(T[k]!=T0[k] for k in K),'settled',len(todo)); return
     la_save(n,dict(ver=4,h=h,end='READ',first=first,score=sc,new={k:T[k] for k in K if T[k]!=T0[k]},was={k:T0[k] for k in K if T[k]!=T0[k]},open=sorted((hard-keep)|set(must),key=K.index),rounds=R_,log=log_,at=time.strftime('%F %T'))); log(n,'LANG READ',first,'->',sc,'open',len((hard-keep)|set(must)))
 def la_ctl():
     z=S._ex(S.d.files().list(q=f"name='sign_ctl.json' and '{S.folder}' in parents and trashed=false",pageSize=1,fields='files(id)'))['files']; return json.loads(S.d.files().get_media(fileId=z[0]['id']).execute()) if z else {}
@@ -225,7 +240,10 @@ if __name__=='__main__':
             la_openread()
             T_=[n for n in al if n not in la_RUN and not (la_W.get(n,{}).get('ver')==4 and la_W[n]['h']==la_h(json.load(open(O+n+'.json',encoding='utf-8'))))]
             log('LANG new',len(T_),'running',len(la_RUN),'of',len(al),'pass',sum(la_W.get(n,{}).get('end')=='PASS' and la_W[n].get('ver')==4 for n in al))
-            for n in T_: la_RUN.add(n); POOL_.submit(la_safe,n)
+            dd_={n:json.load(open(O+n+'.json',encoding='utf-8')) for n in T_} if len(la_RUN)<300 else {}; op_=collections.Counter(n.rsplit('_',1)[0] for n in T_); sh_={n:la_marks(n,d) for n,d in dd_.items()}
+            if dd_: log('LANG waiting: short checks',sum(bool(v) for v in sh_.values()),'full',sum(not v for v in sh_.values()))
+            T_.sort(key=lambda n:(not sh_.get(n),op_[n.rsplit('_',1)[0]],n))   # short checks first, and the scripts with the fewest open languages
+            for n in T_[:max(0,300-len(la_RUN))] if dd_ else []: la_RUN.add(n); POOL_.submit(la_safe,n)
         except SystemExit: raise
         except Exception as e: log('LANG loop',type(e).__name__,str(e)[:120])
         time.sleep(60)
