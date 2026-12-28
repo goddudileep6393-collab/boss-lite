@@ -112,6 +112,14 @@ def safe(a):
 READY='002,007,008,009,010b,012b,013,015,019,024,025,027,030a,031,035,038,048a,049,051b,052a,053,055a,055d,057,058,059,061,064,068b,069,071,072,073,077,086,089,091,097,098b,099,101,103,108,112,114,115,118,119a,125,126,128,133,134,136,137,140,142,143,147b,151a,155,158,161,162,163,168,169,176,177,183a,185a,185b,187,189,192a,194,198a,215,219a,226a,227a,227b,231,234,235,236,240b,244,250a,252,253,254,255a,255b,256,261,266,268,270a,278,279,287,297,298,300a,301a,305a,306b,318,324,328,331,335a,338,340b,352a,358,359a,361a,376,380,382,387,392,397,399,401b,408,410,413,415,421,423,424b,426b,429,431b,433,436,437,441,443,450,453,457,466,467,468,470,474,477a,477b,478,480,483a,483b,484a,485,491b,492c,495,496,499a,499b,502a,502b,507b,508,511,514,516,517a,517b,520,521a,522,525a,525b,527,529a,531,532,535a,541b,542,548b,551a,551b,552,554,556,557,558,565,569,572,574,576,581,590,596,598,600a,610b,612,613,614,616,618,619,631,632,634b,636b,637a,640,643,644a,644b,645,649,650,653,654b,656a,657a,659a,664a,664b,665a,665b,666a,671,674a,676a,677a,679a,679b,681,683,687a,688,690a,693,695,699a,700a,706,714,718,721,723b,724,731,734a,737,740,743,748,756a,759,760,761b,766,768,774,775,779,783,784,789b,794,796,798,804,808,811,814,823,838,839b,844,846b,857a,870,873,876a,878b,879,880,881,882b,885,887a,888,889,890a,891,894,899,900,907,908,909,910,920,926b,929,934,936,942,948,950,952,954,958,962,963,969,980,983a,987a,988b,990a,991,994,997a,999'.split(',')   # unchanged scripts, finished first by both readers
 S._refresh(True); threading.Thread(target=keeper,daemon=True).start(); log('HOLES to do',len(ids))
 for turn in range(200):   # keeps listening: a script whose text changed is read again (one() skips unchanged text)
+    while True:   # 28 Dec: the English is read and accepted by the owner's agents: this reader rests while story_off is set
+        try:
+            z_=S._ex(S.d.files().list(q=f"name='sign_ctl.json' and '{S.folder}' in parents and trashed=false",pageSize=1,fields='files(id)'))['files']
+            if not (z_ and json.loads(S.d.files().get_media(fileId=z_[0]['id']).execute()).get('story_off')): break
+            log('OFF: English already accepted')
+        except SystemExit: raise
+        except Exception as e: log('off?',type(e).__name__)
+        time.sleep(600)
     rd=[r for r in READY if r in set(ids)]; need=[(r,n) for n in(1,2) for r in rd if str(n) not in R.get(r,{}).get('v',{})]; early=turn<3 and len(need)>6
     T=need if early else [(r,1) for r in ids]+[(r,2) for r in ids]
     with TPX(400) as X: list(X.map(safe,T))
