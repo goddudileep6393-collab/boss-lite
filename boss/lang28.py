@@ -193,6 +193,22 @@ def note(t):   # 27 Dec: 30 silent chats in a row -> 5 minutes without new chats
         elif not os.path.exists(STOPF):
             MISS[0]+=1
             if MISS[0]>=30 and time.time()>PAUSE[0]: PAUSE[0]=time.time()+300; MISS[0]=0; log('30 chats silent even after reminders: pausing new chats for 5 minutes')
+def la_openread():
+    # 28 Dec: 170 files (108 good stories) ended READ: both readers gave 8 or more, but a few lines were still named after four rounds. They waited for a hand reading that nobody did. Now the
+    # last proofreaders (final28) and the two choosers (choose28) get them like a passed file, and every open line goes to the choosers with the readers' own better lines.
+    ch_=0
+    for n,w in list(la_W.items()):
+        if w.get('end')!='READ' or w.get('ver')!=4 or min(w.get('score') or [0])<8 or len(w.get('open') or [])>15 or n in la_RUN: continue
+        try: D=json.load(open(O+n+'.json',encoding='utf-8'))
+        except Exception: continue
+        if la_h(D)!=w['h']: continue
+        T0={k:(v or '').strip() for k,v in D['tr'].items()}; op={}; f=w['rounds'][-1]['faults']; nw=dict(w['new']); ws=dict(w['was'])
+        for k in w['open']:
+            nw.setdefault(k,T0[k]); ws.setdefault(k,T0[k]); op[k]=[[x[1],x[2]] for x in f.get(k,[]) if len(x)>2 and x[2]][:2]
+        ch_+=1; log(n,'LANG OPEN lines to the choosers',len(op))
+        with la_L: la_W[n]={**w,'end':'PASS','new':nw,'was':ws,'openread':op}
+    if ch_:
+        with la_L: json.dump(la_W,open(LF+'.t','w',encoding='utf-8'),ensure_ascii=False); os.replace(LF+'.t',LF)
 la_RUN=set()
 def la_safe(n):
     try: la_one(n)
@@ -205,6 +221,7 @@ if __name__=='__main__':
     while True:
         try:
             c=la_ctl().get('lang') or {}; la_put({n:x for n,x in (c.get('put') or {}).items() if n not in la_RUN}); al=[f'{i}_{l}' for i in c.get('ids',[]) for l in la_NM if os.path.exists(O+f'{i}_{l}.json')]
+            la_openread()
             T_=[n for n in al if n not in la_RUN and not (la_W.get(n,{}).get('ver')==4 and la_W[n]['h']==la_h(json.load(open(O+n+'.json',encoding='utf-8'))))]
             log('LANG new',len(T_),'running',len(la_RUN),'of',len(al),'pass',sum(la_W.get(n,{}).get('end')=='PASS' and la_W[n].get('ver')==4 for n in al))
             for n in T_: la_RUN.add(n); POOL_.submit(la_safe,n)

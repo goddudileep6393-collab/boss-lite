@@ -20,13 +20,15 @@ def ch_weak(l,x):   # the lines the strict readers doubt
 def ch_one(n,w,f):
     i,l=n.rsplit('_',1); D=json.load(open(O+n+'.json',encoding='utf-8')); en=D['en']; K=list(en); T={**{k:(v or '').strip() for k,v in D['tr'].items()},**w['new']}; h=f['h']; P=[]
     for k in K:
-        x=f['weak'].get(k)
-        if not x or not ch_weak(l,x): continue
+        x=f['weak'].get(k); o_=(w.get('openread') or {}).get(k)   # 28 Dec: a line that was still open after four rounds always comes here, with the readers' own better lines
+        if k in (w.get('openread') or {}): x=[(z if z else None) for z in (x or [None,None])]; x=[x[y] or ([6.0,'NEW',o_[y][0],o_[y][1]] if y<len(o_) else None) for y in (0,1)]
+        elif not x or not ch_weak(l,x): continue
         op=[['OLD',w['was'][k].strip()],['NEW',w['new'][k].strip()]]
+        if op[0][1]==op[1][1]: op=op[:1]
         for nm,z in zip(('A','B'),x):
             v=z[3].strip(' *`"') if z else ''
             if v and v not in [o[1] for o in op] and not la_bad(l,[k],{k:w['new'][k]},{k:v}): op.append([nm,v])
-        P.append((k,op))
+        if len(op)>1: P.append((k,op))
     if P:
         def go(j):
             pl=[]; mp=[]
