@@ -119,7 +119,14 @@ def edges(x):   # the voice only, with a soft 30 ms before and 60 ms after
     y = y[max(0, w[0] * k - 1323):(w[-1] + 1) * k + 2646].astype(float); f = min(220, len(y) // 2); y[:f] *= np.linspace(0, 1, f)[:, None]; y[-f:] *= np.linspace(1, 0, f)[:, None]; return y
 SAID = {}   # sentences of this part that are already good: a new try repeats only the missing ones
 def many(j):
-    L = sentences(j["t"]); K = SAID.setdefault(j["n"], {}); refused = []; t0 = time.time()
+    L = sentences(j["t"])
+    if NUM == 103:   # test 28 Dec 22:15: two sentences in one paste (at most 130 letters)
+        M = []; single = True
+        for t in L:
+            if M and single and len(M[-1]) + len(t) < 130: M[-1] += " " + t; single = False
+            else: M.append(t); single = True
+        L = M
+    K = SAID.setdefault(j["n"], {}); refused = []; t0 = time.time()
     for i, t in enumerate(L):
         for q in range(4):
             if i in K: break
