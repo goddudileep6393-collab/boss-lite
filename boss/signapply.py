@@ -3,7 +3,7 @@
 import os, sys, re, json, time, threading, hashlib, glob
 sys.argv = ['x', 'all']
 exec(open('tr/scr.py', encoding='utf-8').read().split("\nif __name__=='__main__':")[0])
-exec(open('tr/trd.py', encoding='utf-8').read().split("if __name__=='__main__':")[0])
+exec(open('tr/trd.py', encoding='utf-8').read().split("if __name__=='__main__':")[0].replace('PAUSE[0]=time.time()+900','PAUSE[0]=time.time()+300').replace('for 15 minutes','for 5 minutes'))
 MAXW = 0; jl = lambda f: json.load(open(f, encoding='utf-8')); OLD = 'vp/sign_old/'; STG = 'tr/signtr/'
 for d_ in (OLD, STG): os.makedirs(d_, exist_ok=True)
 def dump(o, f): json.dump(o, open(f + '.t', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(f + '.t', f)
