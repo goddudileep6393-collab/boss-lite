@@ -74,10 +74,11 @@ def breaks(m, sr=44100, th=.004):   # lost bits of sound: the voice has nothing 
 # 28 Dec 22:10 FAST (phones numbered 101+): inside the open call the next sentence is pasted without reading the screen twice. Same text, same opening, same prompt, same sound checks. After any bad sentence the next try goes the old careful way.
 FAST = NUM > 100; HOT = [False]; SPENT = []
 def one(j):
-    t0 = time.time(); hot = FAST and HOT[0] and bool(j.get("s")); HOT[0] = False; P = one_(j, hot); HOT[0] = not P["why"]; SPENT.append([hot, round(time.time() - t0, 1), P.get("sec", 0), P["why"]]); return P
+    t0 = time.time(); hot = FAST and HOT[0] and bool(j.get("s")); HOT[0] = False; P = one_(j, hot); HOT[0] = not P["why"]; SPENT.append([hot, round(time.time() - t0, 1), P.get("sec", 0), P["why"]]); FAST and len(SPENT) % 4 == 0 and note(["last four", SPENT[-4:]]); return P
 def one_(j, hot=False):
     P = {"why": "", "words": len(j["t"].split())}
-    if not hot: front()
+    if hot: adb("shell", f"monkey -p {PK} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1"); time.sleep(1.5)   # the app is sent home after every sentence (key 3), so it must come back first
+    else: front()
     x = "" if hot else ui_()
     if not hot and not incall(x):
         P["new call"] = True
