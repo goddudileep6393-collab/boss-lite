@@ -90,7 +90,7 @@ def one_(j, hot=False):
         if typed(zz): break
         time.sleep(1.5)
     if not hot and not typed(zz): P["screen"] = [len(zz), zz.count("last line"), x.count("last line.")]; P["why"] = "not typed"; shot("nottyped"); adb("shell", f"am force-stop {PK}"); return P
-    R = rec_on(); P["talking"] = still(R, 1.2 if j.get("s") else 2.5, 25, 1.2 if j.get("s") else 3); R["seen"] = R["last"] = 0; R["b"].clear(); adb("shell", "input keyevent 66 3")   # 28 Dec: after a part the voice asks "what next?" in English: let it finish, keep only the sound after the text is sent
+    R = rec_on(); P["talking"] = still(R, 1.2 if j.get("s") else 2.5, 25, 1.2 if j.get("s") else 3); P["chat"] = bool(R["seen"]); R["seen"] = R["last"] = 0; R["b"].clear(); adb("shell", "input keyevent 66 3")   # 28 Dec: after a part the voice asks "what next?" in English: let it finish, keep only the sound after the text is sent
     end = still(R, 2.2 if j.get("s") else 4.5, 90 + P["words"] * 1.1, 45); x = trim(rec_off(R)); P["warm"] = 2 if j["l"] in WARM else 0; sec = len(x) / 88200; P.update(sec=round(sec, 1), ended=end, holes=holes(x) if len(x) else 0)
     if P["holes"]:
         x2, k = heal(x)
@@ -103,6 +103,7 @@ def one_(j, hot=False):
         else:
             B = breaks(m); P["early"] = sum(t < c for t in B); P["late"] = sum(t >= c for t in B); sec -= c
             if P["late"] > 6: P["why"] = P["why"] or "crackle"
+    if hot and P["chat"]: P["why"] = P["why"] or "voice was still talking"   # 28 Dec 22:25: its own English talk was once recorded in place of the sentence
     ref = JB.get("cps", {}).get(j["l"]); P["cps"] = round(len(j["t"]) / max(1, sec), 1)   # letters per second: far too slow means it spoke other words, too fast means it left some out
     if not P["why"] and ref and not ref * (.6 if j.get("s") else .8) < P["cps"] < ref * (1.55 if j.get("s") else 1.3): P["why"] = "wrong pace"
     P["snd"] = x; return P
