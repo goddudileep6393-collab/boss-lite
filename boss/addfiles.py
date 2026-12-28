@@ -1,20 +1,12 @@
-# 28 Dec: 7 scripts never got their hi ta kn ml files in the final folder (only Telugu went on), so they could never finish. This puts the first translation there; the normal
-# alignment step (sync) then translates every line whose English is newer, and the language readers check the whole film. 675b has no Malayalam at all: it is translated here line group by line group.
+# 28 Dec: 675b has no Malayalam at all: it is translated here line group by line group.
 import os
 exec(open(os.path.dirname(os.path.abspath(__file__)) + '/signapply.py', encoding='utf-8').read().split("\nwhile True:")[0])
 def main_():   # inside a function: its short names hid a name the keep-alive thread uses
     B_ = O.rstrip('/').rsplit('/', 1)[0] + '/out/'
-    for i in ('006b', '014', '023b', '028', '030b', '036', '037'):
-        E = jl(O + f'{i}_te.json')['en']
+    for i in ('006b', '014', '023b', '028', '030b', '036', '037'):   # lang/scope.json says TELUGU only: the copies this program added at 19:33 go away again (the originals stay in out/)
         for l in ('hi', 'ta', 'kn', 'ml'):
-            p, q = O + f'{i}_{l}.json', B_ + f'{i}_{l}.json'
-            if os.path.exists(p): log(i, l, 'ADD already there'); continue
-            if not os.path.exists(q): log(i, l, 'ADD no first translation on this machine'); continue
-            D = jl(q)
-            if list(D['en']) != list(E) or any(not (D['tr'].get(k) or '').strip() for k in E): log(i, l, 'ADD not usable'); continue
-            dump(D, p); log(i, l, 'ADD done, lines to translate again', sum(D['en'][k].strip() != E[k].strip() for k in E))
-    with TPX(7) as X_:   # newer English lines are translated again right here (the normal step may have used up its tries while only Telugu existed)
-        list(X_.map(sync_, ('006b', '014', '023b', '028', '030b', '036', '037')))
+            p = O + f'{i}_{l}.json'
+            if SC.get(i) == 'TELUGU' and os.path.exists(p) and os.path.exists(B_ + f'{i}_{l}.json'): os.remove(p); log(i, l, 'ADD taken away again')
     try:
         i, l = '675b', 'ml'; p = O + f'{i}_{l}.json'
         if not os.path.exists(p):
