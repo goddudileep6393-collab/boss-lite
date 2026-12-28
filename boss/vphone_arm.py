@@ -41,9 +41,10 @@ from concurrent.futures import ThreadPoolExecutor
 NP = int(os.environ.get("PHONES") or 1)
 with ThreadPoolExecutor(NP) as X: PH = {k: a for k, a in zip(range(1, NP + 1), X.map(start, range(1, NP + 1))) if a}
 log("PHONES ready", len(PH), "of", NP)
-for rnd in (1, 2, 3):   # the app is opened fresh three times on all phones together
-    for A in PH.values(): sh(A + f"shell am force-stop {PK}"); sh(A + f"shell monkey -p {PK} -c android.intent.category.LAUNCHER 1")
-    log("round", rnd, "opening: machine busy %", busy()); time.sleep(20)
+for A in PH.values(): sh(A + "shell pm disable-user --user 0 com.android.bluetooth"); sh(A + "shell svc bluetooth disable")   # its false Bluetooth restarts all the time
+for rnd in (1, 2):   # the app is opened fresh three times on all phones together
+    for A in PH.values(): sh(A + f"shell am force-stop {PK}"); SAY = sh(A + f"shell monkey --pct-syskeys 0 -p {PK} -c android.intent.category.LAUNCHER 1")
+    log("round", rnd, "opened", "injected: 1" in SAY, "machine busy %", busy()); time.sleep(20)
     if PH:
         with ThreadPoolExecutor(NP) as X: list(X.map(lambda z: look(z[0], z[1], f"round{rnd}"), PH.items()))
     log("round", rnd, "waiting: machine busy %", busy(), "| memory free GB", sh("free -g | awk 'NR==2{print $7}'"))
