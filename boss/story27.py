@@ -184,7 +184,7 @@ if __name__=='__main__':
     S._refresh(True); threading.Thread(target=keeper,daemon=True).start()
     while True:
         try:
-            R.clear(); R.update(json.load(open(RF,encoding='utf-8'))); hand=st_ctl().get('hand',{}); af=SP+'vp/sign_applied.json'; AP=json.load(open(af,encoding='utf-8')) if os.path.exists(af) else {}; weak=set(json.load(open(SP+'tr/weak.json')))
+            R.clear(); R.update(json.load(open(RF,encoding='utf-8'))); hand=st_ctl().get('hand',{}); af=SP+'vp/sign_applied.json'; AP=json.load(open(af,encoding='utf-8')) if os.path.exists(af) else {}; weak=set()   # 28 Dec: the 69 'weak English' scripts waited for a whole rewrite that the owner replaced by small repairs on 26 Dec; this writer repairs their named places like all others
             def waits(r):
                 f=film(r); return any(k in f and f[k].strip()!=v.strip() and k not in AP.get(r,{}).get('dropped',[]) for k,v in hand.get(r,{}).items())
             T=[r for r in R if len(R[r]['v'])==2 and r not in weak and not st_have(r,R[r]['h']) and not waits(r)]
