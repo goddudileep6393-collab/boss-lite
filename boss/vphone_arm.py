@@ -13,23 +13,37 @@ def sh(c, t=60):
     try: r = subprocess.run(c, shell=True, capture_output=True, text=True, timeout=t, errors="replace"); return (r.stdout + r.stderr).strip()
     except subprocess.TimeoutExpired: return "TIMEOUT"
 fetch("vphone_app.apk", W + "app.apk"); fetch("vphone_cfg.json", W + "cfg.json"); C = json.load(open(W + "cfg.json")); C["api"] = os.environ.get("API") or C["api"]; PK = C["package"]; log("files here")
-A = "adb -s localhost:5555 "; IMG = "redroid/redroid:" + (os.environ.get("TAG") or "13.0.0_64only-latest")
-log("machine", sh("uname -m; uname -r").replace("\n", " ")); log("binder", sh("sudo apt-get update -qq > /dev/null 2>&1; sudo apt-get install -y -qq adb linux-modules-extra-$(uname -r) > /dev/null 2>&1; sudo modprobe binder_linux devices=binder,hwbinder,vndbinder; lsmod | grep -c binder; grep -c binder /proc/filesystems", 240).replace("\n", " ")[-250:])
-log("get phone", sh(f"docker pull -q {IMG}", 400)[-150:]); log("start", sh(f"docker run -d --privileged --name ph -p 127.0.0.1:5555:5555 {IMG} androidboot.redroid_width=1080 androidboot.redroid_height=2340 androidboot.redroid_dpi=440 androidboot.redroid_gpu_mode=guest", 60)[-200:])
-for _ in range(30):
-    sh("adb connect localhost:5555", 10)
-    if sh(A + "shell getprop sys.boot_completed", 10) == "1": break
-    time.sleep(4)
-up = sh(A + "shell getprop sys.boot_completed", 15) == "1"; log("phone started", up, "| chips", sh(A + "shell getprop ro.product.cpu.abilist"))
-if not up: log("state", sh("docker ps -a --format '{{.Status}}'; docker logs ph 2>&1 | tail -5; sudo dmesg | tail -5")[-600:]); sys.exit(1)
-r = sh(A + f"install -g {W}app.apk", 400); log("install", r[-200:].replace(PK, "APP"))
-def shot(n):
-    sh(A + f"exec-out screencap -p > {W}out/{n}.png", 40); sh(A + "shell uiautomator dump /sdcard/u.xml", 40); sh(A + f"pull /sdcard/u.xml {W}out/{n}.xml", 20)
-    x = open(W + f"out/{n}.xml", encoding="utf-8", errors="replace").read() if os.path.exists(W + f"out/{n}.xml") else ""; return x
-if "Success" in r:
-    sh(A + "logcat -c"); sh(A + f"shell monkey -p {PK} -c android.intent.category.LAUNCHER 1")
-    for n in range(1, 8):
-        time.sleep(14); x = shot(f"s{n}"); alive = bool(sh(A + f"shell pidof {PK}")); front = PK in sh(A + "shell dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'"); log("look", n, "app running", alive, "in front", front, "texts", len(re.findall(r'text="[^"]+"', x)))
-    open(W + "out/log.txt", "w").write(sh(A + "logcat -d -t 6000", 60)); log("crash lines", len(re.findall(r"FATAL EXCEPTION|Fatal signal", open(W + "out/log.txt").read())))
+# 29 Dec: 26 Dec stopped only because adb was not installed. Now: 1 phone, then a 2nd and a 3rd on the same ARM machine, without any login. Only counts are logged.
+IMG = "redroid/redroid:" + (os.environ.get("TAG") or "13.0.0_64only-latest"); RES = {}
+log("machine", sh("uname -m; uname -r; nproc; free -g | awk 'NR==2{print $2}'").replace("\n", " "))
+sh("sudo apt-get update -qq", 120); sh("sudo apt-get install -y -qq adb", 200); log("adb", sh("adb version | head -1"))
+sh("sudo apt-get install -y -qq linux-modules-extra-$(uname -r)", 200); sh("sudo modprobe binder_linux devices=binder,hwbinder,vndbinder"); log("binder", sh("grep -c binder /proc/filesystems"))
+if "version" not in sh("adb version"): sys.exit("no adb")
+log("get phone", sh(f"docker pull -q {IMG}", 400)[-80:])
+def busy():
+    f = lambda: [int(z) for z in open("/proc/stat").readline().split()[1:9]]
+    a = f(); time.sleep(6); b = [y - x for x, y in zip(a, f())]; return round(100 - 100 * (b[3] + b[4]) / max(1, sum(b)))
+def start(k):
+    port = 5554 + k; A = f"adb -s localhost:{port} "; t = time.time()
+    sh(f"docker run -d --privileged --name ph{k} -p 127.0.0.1:{port}:5555 {IMG} androidboot.redroid_width=720 androidboot.redroid_height=1560 androidboot.redroid_dpi=294 androidboot.redroid_fps=15 androidboot.redroid_gpu_mode=guest", 60)
+    ok = False
+    while time.time() - t < 150 and not ok:
+        sh(f"adb connect localhost:{port}", 10); ok = sh(A + "shell getprop sys.boot_completed", 10) == "1"; time.sleep(2)
+    log("phone", k, "started", ok, "in", round(time.time() - t), "s | chips", sh(A + "shell getprop ro.product.cpu.abilist"))
+    if not ok: log("state", sh(f"docker ps -a --format '{{{{.Status}}}}'; docker logs ph{k} 2>&1 | tail -5")[-400:]); return None
+    r = sh(A + f"install -g {W}app.apk", 300); log("phone", k, "install", r[-160:].replace(PK, "APP")); return A if "Success" in r else None
+def look(k, A, n):
+    f = f"{W}out/p{k}_{n}"; sh(A + f"exec-out screencap -p > {f}.png", 40); t = time.time(); sh(A + "shell uiautomator dump /sdcard/u.xml", 40); d = round(time.time() - t, 1); sh(A + f"pull /sdcard/u.xml {f}.xml", 20)
+    x = open(f + ".xml", encoding="utf-8", errors="replace").read() if os.path.exists(f + ".xml") else ""
+    log("phone", k, n, "app running", bool(sh(A + f"shell pidof {PK}")), "| screen read s", d, "| texts", len(re.findall(r'text="[^"]+"', x)), "| login screen", "Log in or create" in x or "Get started" in x or "Log in" in x, "| frozen", "responding" in x)
+PH = {}
+for k in (1, 2, 3):
+    A = start(k)
+    if not A: break
+    PH[k] = A; sh(A + "logcat -c"); sh(A + f"shell monkey -p {PK} -c android.intent.category.LAUNCHER 1"); time.sleep(35)
+    for q, a in PH.items(): look(q, a, f"with{len(PH)}")
+    log(len(PH), "PHONES ON | machine busy %", busy(), "| memory free GB", sh("free -g | awk 'NR==2{print $7}'"))
+for k, A in PH.items():
+    L = sh(A + "logcat -d -t 6000", 60); open(f"{W}out/log{k}.txt", "w").write(L); log("phone", k, "crash lines", len(re.findall(r"FATAL EXCEPTION|Fatal signal", L)), "| sound outputs", sh(A + "shell dumpsys media.audio_flinger | grep -c 'Output thread'"))
 sh(f"cd {W} && tar czf out.tgz out"); n = "vphone_out_arm_" + time.strftime("%H%M%S") + ".tgz"
 D.d.files().create(body={"name": n, "parents": [FOLDER]}, media_body=MediaFileUpload(W + "out.tgz"), fields="id").execute(num_retries=5); log("saved", n)
