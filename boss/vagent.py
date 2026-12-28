@@ -49,21 +49,29 @@ def heal(x):   # 27 Dec: a take with a few tiny stops (under 40 ms) is good spee
 def trim(x):
     m = np.abs(x.reshape(-1, 2)[:, 0].astype(int)); k = 2205; L = np.array([m[i:i + k].max(initial=0) > 300 for i in range(0, len(m), k)]); w = np.where(L)[0]
     return x[max(0, w[0] * k - 6000) * 2:(w[-1] + 1) * k * 2 + 12000 * 2] if len(w) else x[:0]
-WARM = {"te": "నమస్కారం.", "hi": "नमस्ते.", "ta": "வணக்கம்.", "kn": "ನಮಸ್ಕಾರ.", "en": "Hello."}
-def unwarm(x):   # 28 Dec: the app often blurs its first word, so on phone 2 it says one greeting first; cut it off at the first pause (None = no clear pause)
-    m = np.abs(x.reshape(-1, 2)[:, 0].astype(int)); k = 882; q = [m[i:i + k].max(initial=0) <= 300 for i in range(0, min(len(m), 44100 * 5), k)]; on = q.index(False) if False in q else 0; i = on + 12
-    while i < min(len(q), on + 125):
-        n = i
-        while n < len(q) and q[n]: n += 1
-        if n - i >= 12 or n - i >= 6 and 20 <= i - on < 65: return x[max(0, n * k - 6000) * 2:]
-        i = max(n, i + 1)
+# 28 Dec 07:20: the owner heard glitches. 9 of 10 of them sit in the first 3 seconds of a take (the phone is busy exactly then and loses bits of sound). So the voice first says two throwaway sentences of about 4.5 s;
+# they are cut off afterwards (on the laptop, from the untouched take) and the story starts in clean sound. No commas inside, so that the first real pause after 2.2 s is the right place.
+WARM = {"te": "నమస్కారం. ఈ రోజు మనం ఒక మంచి విషయాన్ని నెమ్మదిగా తెలుసుకుందాం.", "hi": "नमस्ते। आज हम एक अच्छी बात आराम से समझने वाले हैं।", "ta": "வணக்கம். இன்னைக்கு நாம ஒரு நல்ல விஷயத்தை நிதானமா தெரிஞ்சுக்கலாம்.", "kn": "ನಮಸ್ಕಾರ. ಇವತ್ತು ನಾವು ಒಂದು ಒಳ್ಳೆಯ ವಿಷಯವನ್ನ ನಿಧಾನವಾಗಿ ತಿಳ್ಕೊಳ್ಳೋಣ.", "en": "Hello. Today we are going to learn about one good thing slowly."}
+def warmcut(m, sr=44100, lo=2.2, hi=9):   # second at which the story starts (None = no clear pause). m = one channel
+    m = np.abs(np.asarray(m, float)); k = sr // 50; n = min(len(m), int(sr * (hi + 2))) // k; e = m[:n * k].reshape(n, k).max(1); q = e <= max(e.max() * 0.018, 1e-9)
+    on = int(np.argmin(q)); i = on
+    while i < n:
+        if q[i]:
+            j = i
+            while j < n and q[j]: j += 1
+            if (i - on) / 50 >= lo and (j - i) / 50 >= .24 and j < n: return (j / 50 - .08) if (i - on) / 50 <= hi else None
+            i = j
+        else: i += 1
     return None
+def breaks(m, sr=44100, th=.004):   # lost bits of sound: the voice has nothing above 16.5 kHz, a break always has. Returns their times
+    m = np.asarray(m, float); r = np.sqrt((m[np.abs(m) > .01] ** 2).mean()) if (np.abs(m) > .01).any() else 1; f = np.fft.rfft(m * (10 ** (-17 / 20) / r)); f[:int(len(f) * 16500 / (sr / 2))] = 0; h = np.abs(np.fft.irfft(f, len(m))); k = 44; n = len(h) // k
+    w = np.where(h[:n * k].reshape(n, k).max(1) > th)[0]; g = [int(z) for y, z in enumerate(w) if y == 0 or z - w[y - 1] > 3]; return [z * k / sr for z in g]
 def one(j):
     P = {"why": "", "words": len(j["t"].split())}; front(); x = ui_()
     if not incall(x):
         P["new call"] = True
         if not (opencall() or opencall()): P["why"] = "call did not open"; shot("nocall"); return P
-    typed = lambda z: any("last line." in n for n, _ in boxes(z)) or z.count("last line.") > x.count("last line."); adb("shell", "input", "tap", "131", "715"); time.sleep(3); ST.setClipboard(pb.ClipData(text=(WARM[j["l"]] + "\n\n" if NUM % 2 == 0 and j["l"] in WARM else "") + j["t"] + JB["prompt"].replace("{L}", j["lang"])), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(2)
+    typed = lambda z: any("last line." in n for n, _ in boxes(z)) or z.count("last line.") > x.count("last line."); adb("shell", "input", "tap", "131", "715"); time.sleep(3); ST.setClipboard(pb.ClipData(text=(WARM[j["l"]] + "\n\n" if j["l"] in WARM else "") + j["t"] + JB["prompt"].replace("{L}", j["lang"])), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(2)
     zz = ""
     for _ in range(3):   # 28 Dec: the pictures show the text WAS there; the screen reading just failed, so read again before giving up
         zz = ui_() or ""
@@ -71,13 +79,18 @@ def one(j):
         time.sleep(1.5)
     if not typed(zz): P["screen"] = [len(zz), zz.count("last line"), x.count("last line.")]; P["why"] = "not typed"; shot("nottyped"); adb("shell", f"am force-stop {PK}"); return P
     R = rec_on(); P["talking"] = still(R, 2.5, 25, 3); R["seen"] = R["last"] = 0; R["b"].clear(); adb("shell", "input keyevent 66 3")   # 28 Dec: after a part the voice asks "what next?" in English: let it finish, keep only the sound after the text is sent
-    end = still(R, 4.5, 90 + P["words"] * 1.1, 45); x = trim(rec_off(R)); P["greet"] = NUM % 2 == 0 and j["l"] in WARM; w = x; sec = len(x) / 88200; P.update(sec=round(sec, 1), ended=end, holes=holes(x) if len(x) else 0)
+    end = still(R, 4.5, 90 + P["words"] * 1.1, 45); x = trim(rec_off(R)); P["warm"] = 2 if j["l"] in WARM else 0; sec = len(x) / 88200; P.update(sec=round(sec, 1), ended=end, holes=holes(x) if len(x) else 0)
     if P["holes"]:
         x2, k = heal(x)
         if k: P["closed"] = k; x = x2; P["holes"] = holes(x)
     if not end or sec < P["words"] * .3 or sec > P["words"] * 1.05 + 15: P["why"] = "short, cut or too long"; shot("nosound")
     elif P["holes"] > 1: P["why"] = "glitches"
-    if w is None: P["why"] = P["why"] or "no pause after the greeting"
+    if P["warm"] and len(x):
+        m = x[::2].astype(float) / 32768; c = warmcut(m); P["cut"] = c and round(c, 2)
+        if c is None: P["why"] = P["why"] or "no pause after the opening"
+        else:
+            B = breaks(m); P["early"] = sum(t < c for t in B); P["late"] = sum(t >= c for t in B); sec -= c
+            if P["late"] > 6: P["why"] = P["why"] or "crackle"
     ref = JB.get("cps", {}).get(j["l"]); P["cps"] = round(len(j["t"]) / max(1, sec), 1)   # letters per second: far too slow means it spoke other words, too fast means it left some out
     if not P["why"] and ref and not ref * .8 < P["cps"] < ref * 1.3: P["why"] = "wrong pace"
     P["snd"] = x; return P
