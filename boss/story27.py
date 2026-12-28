@@ -3,7 +3,7 @@
 # One worker writes, two others compare old and new without knowing which is which and check the facts. The result is a SUGGESTION (tr/story27.json): read before use, no script is changed here.
 import os,sys
 exec(open(os.path.dirname(os.path.abspath(__file__))+'/holes27.py',encoding='utf-8').read().split('\nFIRST=')[0])
-CAP=9   # 27 Dec: several programs share the 20 tabs of an account; each program counts only its own chats, so each one gets a part (10+5+5+9, a short queue is wanted)
+CAP=12   # 27 Dec: several programs share the 20 tabs of an account; each program counts only its own chats, so each one gets a part (10+5+5+9, a short queue is wanted)
 def pick(avoid=()):
     while not os.path.exists(STOPF):
         with LK:

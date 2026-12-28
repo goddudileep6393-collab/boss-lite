@@ -4,7 +4,7 @@
 # Result = SUGGESTION in tr/lang28.json. A script changes only through sign_ctl.json lang.put (read and accepted lines), and only where the old line is still the same.
 import os,sys
 exec(open(os.path.dirname(os.path.abspath(__file__))+'/holes27.py',encoding='utf-8').read().split('\nFIRST=')[0])
-CAP=14   # 28 Dec: 390 of 390 were always in use, so 10 -> 14
+CAP=18   # 28 Dec: 390 of 390 were always in use, so 10 -> 14
 # 27 Dec: several programs share the 20 tabs of an account; each program counts only its own chats, so each one gets a part (10+5+5+9, a short queue is wanted)
 def pick(avoid=()):
     while not os.path.exists(STOPF):
