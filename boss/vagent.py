@@ -75,19 +75,19 @@ def one(j):
     if not incall(x):
         P["new call"] = True
         if not (opencall() or opencall()): P["why"] = "call did not open"; shot("nocall"); return P
-    typed = lambda z: any("last line." in n for n, _ in boxes(z)) or z.count("last line.") > x.count("last line."); adb("shell", "input", "tap", "131", "715"); time.sleep(3); ST.setClipboard(pb.ClipData(text=(WARM[j["l"]] + "\n\n" if j["l"] in WARM else "") + j["t"] + JB["prompt"].replace("{L}", j["lang"])), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(2)
+    typed = lambda z: any("last line." in n for n, _ in boxes(z)) or z.count("last line.") > x.count("last line."); adb("shell", "input", "tap", "131", "715"); time.sleep(1.5 if j.get("s") else 3); ST.setClipboard(pb.ClipData(text=(WARM[j["l"]] + "\n\n" if j["l"] in WARM else "") + j["t"] + JB["prompt"].replace("{L}", j["lang"])), timeout=10); time.sleep(.6); adb("shell", "input", "keyevent", "279"); time.sleep(2)
     zz = ""
     for _ in range(3):   # 28 Dec: the pictures show the text WAS there; the screen reading just failed, so read again before giving up
         zz = ui_() or ""
         if typed(zz): break
         time.sleep(1.5)
     if not typed(zz): P["screen"] = [len(zz), zz.count("last line"), x.count("last line.")]; P["why"] = "not typed"; shot("nottyped"); adb("shell", f"am force-stop {PK}"); return P
-    R = rec_on(); P["talking"] = still(R, 2.5, 25, 3); R["seen"] = R["last"] = 0; R["b"].clear(); adb("shell", "input keyevent 66 3")   # 28 Dec: after a part the voice asks "what next?" in English: let it finish, keep only the sound after the text is sent
-    end = still(R, 4.5, 90 + P["words"] * 1.1, 45); x = trim(rec_off(R)); P["warm"] = 2 if j["l"] in WARM else 0; sec = len(x) / 88200; P.update(sec=round(sec, 1), ended=end, holes=holes(x) if len(x) else 0)
+    R = rec_on(); P["talking"] = still(R, 1.2 if j.get("s") else 2.5, 25, 1.2 if j.get("s") else 3); R["seen"] = R["last"] = 0; R["b"].clear(); adb("shell", "input keyevent 66 3")   # 28 Dec: after a part the voice asks "what next?" in English: let it finish, keep only the sound after the text is sent
+    end = still(R, 2.2 if j.get("s") else 4.5, 90 + P["words"] * 1.1, 45); x = trim(rec_off(R)); P["warm"] = 2 if j["l"] in WARM else 0; sec = len(x) / 88200; P.update(sec=round(sec, 1), ended=end, holes=holes(x) if len(x) else 0)
     if P["holes"]:
         x2, k = heal(x)
         if k: P["closed"] = k; x = x2; P["holes"] = holes(x)
-    if not end or sec < P["words"] * .3 or sec > P["words"] * 1.05 + 15: P["why"] = "short, cut or too long"; shot("nosound")
+    if not end or sec < P["words"] * .3 or sec > P["words"] * 1.05 + (9 if j.get("s") else 15): P["why"] = "short, cut or too long"; shot("nosound")
     elif P["holes"] > 1: P["why"] = "glitches"
     if P["warm"] and len(x):
         m = x[::2].astype(float) / 32768; c = warmcut(m, exp=openlen(j["l"], j["t"], len(m) / 44100)); P["cut"] = c and round(c, 2)
@@ -96,8 +96,35 @@ def one(j):
             B = breaks(m); P["early"] = sum(t < c for t in B); P["late"] = sum(t >= c for t in B); sec -= c
             if P["late"] > 6: P["why"] = P["why"] or "crackle"
     ref = JB.get("cps", {}).get(j["l"]); P["cps"] = round(len(j["t"]) / max(1, sec), 1)   # letters per second: far too slow means it spoke other words, too fast means it left some out
-    if not P["why"] and ref and not ref * .8 < P["cps"] < ref * 1.3: P["why"] = "wrong pace"
+    if not P["why"] and ref and not ref * (.6 if j.get("s") else .8) < P["cps"] < ref * (1.55 if j.get("s") else 1.3): P["why"] = "wrong pace"
     P["snd"] = x; return P
+# 28 Dec 10:20 owner: one sentence at a time sounds more lively. A job with "s":1 is still one part of about 90 s, but every sentence is its own message; the opening is cut here and the sentences are joined with a short pause.
+def sentences(t):
+    L = []
+    for q in [z.strip() for z in re.split(r'(?<=[.?!।])\s+|(?<=[.?!।]["”’])\s+', t) if z.strip()]:
+        if L and (len(q) < 14 or len(L[-1]) < 14) and len(L[-1]) + len(q) < 120: L[-1] += " " + q   # "Then the back bones." alone is too little to say
+        else: L.append(q)
+    return L
+def edges(x):   # the voice only, with a soft 30 ms before and 60 ms after
+    y = x.reshape(-1, 2); m = np.abs(y[:, 0].astype(int)); k = 441; e = m[:len(m) // k * k].reshape(-1, k).max(1); w = np.where(e > max(e.max() * .02, 60))[0]
+    if not len(w): return y[:0]
+    y = y[max(0, w[0] * k - 1323):(w[-1] + 1) * k + 2646].astype(float); f = min(220, len(y) // 2); y[:f] *= np.linspace(0, 1, f)[:, None]; y[-f:] *= np.linspace(1, 0, f)[:, None]; return y
+SAID = {}   # sentences of this part that are already good: a new try repeats only the missing ones
+def many(j):
+    L = sentences(j["t"]); K = SAID.setdefault(j["n"], {}); refused = []; t0 = time.time()
+    for i, t in enumerate(L):
+        for q in range(4):
+            if i in K: break
+            P = one({**j, "t": t}); x = P.get("snd")
+            if P["why"] or P.get("cut") is None or P.get("late", 9) > 2: refused.append([i, P["why"] or "breaks"]); continue
+            y = edges(x[int(P["cut"] * 44100) * 2:]); v = np.abs(y[:, 0]); K[i] = y * (3000 / max(1, np.sqrt((v[v > 300] ** 2).mean()) if (v > 300).any() else 3000)), P["late"]
+        if i not in K: return {"why": "a sentence was not good", "at": i, "of": len(L), "refused": refused}
+        if i % 5 == 0: note([j["n"], "sentence", i + 1, "of", len(L), "refused", len(refused)])
+    gap = lambda t: np.zeros((int((.6 if t.rstrip('"”’').endswith(("?", "!")) else .45) * 44100), 2)); Z = []
+    for i, t in enumerate(L): Z += [K[i][0]] + ([gap(t)] if i < len(L) - 1 else [])
+    z = np.concatenate(Z); z = np.clip(z, -32000, 32000).astype(np.int16).reshape(-1); sec = len(z) / 88200; SAID.pop(j["n"], None)
+    P = {"why": "", "words": len(j["t"].split()), "sent": len(L), "refused": refused, "took": round(time.time() - t0), "warm": 0, "sec": round(sec, 1), "holes": holes(z), "late": sum(b for _, b in [K[i] for i in range(len(L))]), "cps": round(len(j["t"]) / max(1, sec), 1), "snd": z}
+    return P
 def loud(x):   # one fixed gain for the whole script, so the emotion stays; only the very highest peaks are held
     m = x[::2].astype(float); v = np.abs(m); r = np.sqrt((m[v > 300] ** 2).mean()); return round(20 * np.log10(10 ** (-17 / 20) * 32768 / r), 1)
 log("list", len(JB["jobs"])); note("ready"); TRY = {}; n_ok = 0; bad = 0; opened = opencall(); note(["call open", opened])
@@ -109,7 +136,7 @@ while time.time() < END - 400:
     G_ = []; [G_.append(j["g"]) for j in sorted(JB["jobs"], key=lambda j: (j["pri"], j["n"])) if j["g"] not in G_]; G_ = {g: i for i, g in enumerate(G_)}; L = [j for j in L if G_[j["g"]] % OF == NUM - 1] or L[-1:]   # one phone speaks all parts of one script
     if not L: log("nothing left"); break
     j = L[0]; TRY[j["n"]] = TRY.get(j["n"], 0) + 1
-    try: P = one(j)
+    try: P = many(j) if j.get("s") else one(j)
     except Exception as e: P = {"why": type(e).__name__}
     x = P.pop("snd", None)
     if x is not None and len(x):
