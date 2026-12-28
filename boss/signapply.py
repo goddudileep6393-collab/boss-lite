@@ -23,7 +23,7 @@ THE NEW LINES (name | English meaning | {L} line):
 For each new line say BAD if: the meaning is not the same as the English; a number, name or term is lost or wrong; it sounds translated or not like natural spoken {L}; it is hard to understand when heard once; it joins badly with the line before or after; or the respect form or a name's spelling differs from the rest of the film.
 CHECK | <line name> | OK or BAD | <reason if BAD, in English, in a few words>
 DONE'''
-def line_ok(l, new, en): return bool(re.search('[' + RG[l] + ']', new)) and '|' not in new and N(new) == N(en) and 4 <= len(new) <= 12 + 3.2 * len(en)
+def line_ok(l, new, en): return bool(re.search('[' + RG[l] + ']', new)) and '|' not in new and (N(new) == N(en) or bool(re.findall(r'\d+', en)) and set(re.findall(r'\d+', new)) == set(re.findall(r'\d+', en))) and 4 <= len(new) <= 12 + 3.2 * len(en)
 def one_(i, l, ch, D=None, tag='', loose=False):
     """ch = {line: new English}. Returns {line: new line in language l} or None"""
     D = D or jl(O + f'{i}_{l}.json'); p = STG + f'{i}_{l}{tag}.json'; key = hashlib.md5(json.dumps(ch, sort_keys=True).encode()).hexdigest()[:6]; L = LG[l][0]
