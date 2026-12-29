@@ -4,11 +4,11 @@ permissions: {contents: read}
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 5
     steps:
       - run: |
           (mkdir -p /tmp/w && cd /tmp/w && echo hello > index.html && python3 -m http.server 8099 > /dev/null 2>&1 &) ; cd /tmp
-          curl -sSL -o cl https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64; curl -sSL -o co https://github.com/cloudflare/cloudflared/releases/download/2025.2.0/cloudflared-linux-amd64; chmod +x cl co; ./cl --version
-          one(){ ./$1 tunnel --no-autoupdate --protocol $2 --url http://127.0.0.1:8099 > $1$2.txt 2>&1 & sleep 25; u=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' $1$2.txt | head -1); for i in 1 2 3 4; do r=$(curl -s -m 8 "$u" | head -c 20); [ "$r" = hello ] && break; sleep 5; done; echo "RESULT $1 $2 found=${#u} page=$r"; }
-          one cl quic & one cl http2 & one co quic & sleep 70
-          for f in cl*.txt co*.txt; do echo "== $f"; grep -v '^$' $f | tail -14 | cut -c1-230 | sed 's#https://[a-z0-9-]*\.trycloudflare#ADDRESS#'; done
+          curl -sSL -o cl https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64; chmod +x cl
+          ./cl tunnel --no-autoupdate --url http://127.0.0.1:8099 > a.txt 2>&1 & sleep 16; cd /tmp; h=$(grep -o '[a-z0-9-]*\.trycloudflare\.com' a.txt | head -1)
+          for ip in 104.16.230.132 104.16.231.132 $(dig +short trycloudflare.com | head -2); do echo "RESULT $ip $(curl -s -m 10 -w ' %{http_code}' --resolve $h:443:$ip https://$h/ | tr '\n' ' ' | tail -c 60)"; done
+          for s in kevin.ns.cloudflare.com; do echo "RESULT own-dns $(dig +short @$s $h | head -2 | wc -l)"; done
