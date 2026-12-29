@@ -16,4 +16,5 @@ jobs:
       - run: pip install -q google-api-python-client google-auth cryptography pillow grpcio grpcio-tools > /dev/null
       - run: python -u boss/gphone.py
         env:
+          API: "36"
           DRIVE_LANE: ${{ secrets.DRIVE_LANE }}
