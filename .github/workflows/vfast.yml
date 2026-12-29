@@ -8,7 +8,7 @@ on:
       jobs: {required: true}
       minutes: {required: false, default: '320'}
 permissions: {contents: read}
-concurrency: {group: "vfast-${{ inputs.num }}", cancel-in-progress: false}
+concurrency: {group: "vfast-${{ inputs.jobs }}-${{ inputs.num }}", cancel-in-progress: false}
 jobs:
   run:
     runs-on: ubuntu-24.04-arm
