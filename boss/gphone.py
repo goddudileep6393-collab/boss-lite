@@ -107,22 +107,34 @@ class HH(BaseHTTPRequestHandler):
             s.out(200, "ok")
         except Exception as e: s.out(500, type(e).__name__)
 threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", 8099), HH).serve_forever, daemon=True).start()
-sh(f"curl -sSL -o {W}cf https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && chmod +x {W}cf", 90)
-URL = ""
-for n in range(6):   # an address counts only when it opens from outside
-    CF = subprocess.Popen([W + "cf", "tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://127.0.0.1:8099"], stdout=open(f"{W}cf{n}.txt", "w"), stderr=subprocess.STDOUT); u = ""; ok = False
-    for _ in range(25):
-        time.sleep(2); m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", open(f"{W}cf{n}.txt").read())
-        if m: u = m[0]; break
-    time.sleep(8)
-    for _ in range(8 if u else 0):
-        h = u[8:]; ip = re.search(r'"data":"(\d+\.\d+\.\d+\.\d+)"', sh(f"curl -s -m 8 -H 'accept: application/dns-json' 'https://1.1.1.1/dns-query?name={h}&type=A'"))
-        if ip and sh(f"curl -s -m 10 -o /dev/null -w '%{{http_code}}' --resolve {h}:443:{ip[1]} {u}/") == "401": ok = True; break
-        time.sleep(4)
-    log("address try", n + 1, "found", bool(u), "opens", ok)
-    if ok: URL = u; break
-    CF.kill(); time.sleep(5)
-log("page ready", bool(URL)); from googleapiclient.http import MediaIoBaseUpload
-body = MediaIoBaseUpload(io.BytesIO(json.dumps(dict(url=URL, user=USER, pw=PW, key=KEY, at=time.time())).encode()), mimetype="application/json"); o = q1(f"name='gphone_link.json' and '{FOLDER}' in parents")
-D.d.files().update(fileId=o[0]["id"], media_body=body).execute() if o else D.d.files().create(body={"name": "gphone_link.json", "parents": [FOLDER]}, media_body=body, fields="id").execute()
-STOP.wait(int(os.environ.get("MINUTES", "170")) * 60); log("closed"); sh(A + "emu kill", 20)
+# no public address: commands and pictures travel as locked files in the private Drive folder. The key never touches Drive in the open.
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from cryptography.hazmat.primitives.asymmetric import rsa, padding
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.fernet import Fernet
+from googleapiclient.http import MediaIoBaseUpload
+RK = rsa.generate_private_key(public_exponent=65537, key_size=3072); OA = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None)
+body = MediaIoBaseUpload(io.BytesIO(json.dumps(dict(relay=1, folder=FOLDER, pub=RK.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode(), at=time.time())).encode()), mimetype="application/json"); D.d.files().create(body={"name": "gphone_link.json", "parents": [FOLDER]}, media_body=body, fields="id").execute()
+TL = threading.local(); COUNT = [0, 0]
+def dr():
+    if not hasattr(TL, "d"): TL.d = LaneS3().d
+    return TL.d
+def one(f):
+    try:
+        d = dr(); m = json.loads(d.files().get_media(fileId=f["id"]).execute(num_retries=3)); F = Fernet(RK.decrypt(base64.b64decode(m["k"]), OA)); q = json.loads(F.decrypt(m["b"].encode()))
+        h = {"Authorization": "Basic " + base64.b64encode(f"{USER}:{PW}".encode()).decode(), "X-K": KEY}
+        try: r = urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8099" + q["p"], data=json.dumps(q["d"]).encode() if q["d"] is not None else None, headers=h), timeout=60).read()
+        except Exception as e: r = b"ERROR " + type(e).__name__.encode()
+        d.files().create(body={"name": "gp_r_" + f["name"][5:], "parents": [FOLDER]}, media_body=MediaIoBaseUpload(io.BytesIO(F.encrypt(r)), mimetype="application/octet-stream"), fields="id").execute(num_retries=3); COUNT[0] += 1
+        d.files().delete(fileId=f["id"]).execute(num_retries=3)
+    except Exception as e: COUNT[1] += 1; log("relay", type(e).__name__)
+log("page ready", True); SEEN = set(); END = time.time() + 60 * int(os.environ.get("MINUTES", "170")); X = ThreadPoolExecutor(4); L = LaneS3().d; T9 = time.time()
+while time.time() < END and not STOP.is_set():
+    try:
+        for f in L.files().list(q=f"name contains 'gp_c_' and '{FOLDER}' in parents and trashed=false", orderBy="createdTime", fields="files(id,name)").execute()["files"]:
+            if f["id"] not in SEEN: SEEN.add(f["id"]); X.submit(one, f)
+    except Exception as e: log("look", type(e).__name__); time.sleep(2)
+    if time.time() - T9 > 600: T9 = time.time(); log("answers", COUNT[0], "errors", COUNT[1])
+    time.sleep(.5)
+log("closed"); sh(A + "emu kill", 20)
