@@ -1,4 +1,5 @@
 name: vfast
+run-name: ${{ inputs.jobs }} ${{ inputs.num }} login ${{ inputs.login }}
 on:
   workflow_dispatch:
     inputs:
