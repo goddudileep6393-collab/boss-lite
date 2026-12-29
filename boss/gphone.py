@@ -10,11 +10,18 @@ def log(*a): print(round(time.time() - T0), *a, flush=True)
 def sh(c, t=60):
     try: r = subprocess.run(c, shell=True, capture_output=True, text=True, timeout=t, errors="replace"); return (r.stdout + r.stderr).strip()
     except subprocess.TimeoutExpired: return "TIMEOUT"
-S = os.environ.get("ANDROID_HOME") or "/usr/local/lib/android/sdk"; B = S + "/cmdline-tools/latest/bin/"; A = S + "/platform-tools/adb "; IMG = "system-images;android-34;google_apis_playstore;x86_64"
+S = os.environ.get("ANDROID_HOME") or "/usr/local/lib/android/sdk"; B = S + "/cmdline-tools/latest/bin/"; A = S + "/platform-tools/adb "; IMG = f"system-images;android-{os.environ.get('API') or 34};google_apis_playstore;x86_64"
 sh(f"yes | {B}sdkmanager --licenses", 90); sh(f'{B}sdkmanager "emulator" "platform-tools" "{IMG}"', 600); log("image", os.path.isdir(S + "/" + IMG.replace(";", "/")))
 os.environ["ANDROID_AVD_HOME"] = W + "avd"; os.makedirs(W + "avd", exist_ok=True)
-r = sh(f'echo no | {B}avdmanager create avd -n t -k "{IMG}" -d pixel_5 --force', 90); L = sh(f"{S}/emulator/emulator -list-avds", 30); log("phone made", "t" in L.split(), "" if "t" in L.split() else r[-250:])
-if "t" not in L.split(): sys.exit(1)
+def get(i, p):
+    from googleapiclient.http import MediaIoBaseDownload as MD
+    with open(p, "wb") as o:
+        dl = MD(o, D.d.files().get_media(fileId=i), chunksize=32 << 20); done = False
+        while not done: _, done = dl.next_chunk(num_retries=5)
+OLD_ = q1(f"name='gphone_state.tgz' and '{FOLDER}' in parents")
+if OLD_:   # the saved phone, already set up
+    get(OLD_[0]["id"], W + "state.tgz"); sh(f"rm -rf {W}avd; cd {W} && tar xzf state.tgz && rm state.tgz; find {W}avd -name '*.lock' -delete", 600); log("saved phone put back", os.path.isdir(W + "avd/t.avd"))
+else: r = sh(f'echo no | {B}avdmanager create avd -n t -k "{IMG}" -d pixel_5 --force', 90); log("phone made", "" if os.path.isdir(W + "avd/t.avd") else r[-250:])
 subprocess.Popen(f"{S}/emulator/emulator -avd t -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 8192 -cores 4 -partition-size 8192 -grpc 8554 > {W}out/emu.txt 2>&1", shell=True)
 for _ in range(60):
     if sh(A + "shell getprop sys.boot_completed", 15) == "1": break
@@ -30,7 +37,25 @@ try:
     import grpc, emulator_controller_pb2 as pb, emulator_controller_pb2_grpc as pg
     ST = pg.EmulatorControllerStub(grpc.insecure_channel("localhost:8554", options=[("grpc.max_receive_message_length", 64 << 20)]))
 except Exception as e: log("control", type(e).__name__)
-sh(A + "shell am start -a android.intent.action.VIEW -d market://details?id=com.google.android.apps.bard"); time.sleep(8)
+def apps():   # app files the owner sent, kept in the private folder; only files signed by Google are installed
+    out = []; BT = sorted(os.listdir(S + "/build-tools"))[-1]
+    for f in q1(f"name contains 'gp_app_' and '{FOLDER}' in parents"):
+        p = W + f["name"]; q = [p]; get(f["id"], p)
+        import zipfile
+        z = zipfile.ZipFile(p)
+        if "AndroidManifest.xml" not in z.namelist():   # a bundle with several parts
+            os.makedirs(p + "_d", exist_ok=True); q = []
+            for n in z.namelist():
+                if n.endswith(".apk"): o = p + "_d/" + os.path.basename(n); open(o, "wb").write(z.read(n)); q.append(o)
+        ok = all("O=Google Inc" in sh(f"{S}/build-tools/{BT}/apksigner verify --print-certs '{x}'", 60) for x in q) and bool(q)
+        r = sh(A + "install-multiple -r -g " + " ".join(f"'{x}'" for x in q), 300) if ok else "not signed by Google"; out.append([f["name"], len(q), ok, r[-160:]]); log("app", len(q), "parts, signed by Google", ok, "| installed", "Success" in r, "" if "Success" in r else r[-160:])
+    return out
+def save():
+    REC["err"] = "saving"; sh(A + "shell sync", 30); sh(A + "emu avd stop", 20); sh(f"cd {W} && tar --exclude='*.lock' --exclude=cache.img -czf state.tgz avd", 900); sh(A + "emu avd start", 20)
+    from googleapiclient.http import MediaFileUpload; d = LaneS3().d; old = q1(f"name='gphone_state.tgz' and '{FOLDER}' in parents"); d.files().create(body={"name": "gphone_state.tgz", "parents": [FOLDER]}, media_body=MediaFileUpload(W + "state.tgz", resumable=True, chunksize=32 << 20), fields="id").execute(num_retries=5)
+    for o in old: d.files().delete(fileId=o["id"]).execute()
+    REC["err"] = f"saved {os.path.getsize(W + 'state.tgz') >> 20} MB"; log("phone", REC["err"]); os.remove(W + "state.tgz")
+apps(); sh(A + "shell monkey -p com.google.android.apps.bard -c android.intent.category.LAUNCHER 1", 20)
 USER, PW, KEY = "phone", secrets.token_urlsafe(9), secrets.token_urlsafe(12); REC = {"on": False, "data": b"", "err": ""}; STOP = threading.Event(); BAD = [0]; SH = threading.Lock()
 def adb(*a, t=30): return subprocess.run(["adb" if False else S + "/platform-tools/adb", *a], capture_output=True, timeout=t).stdout
 def rec(sec):
@@ -102,6 +127,8 @@ class HH(BaseHTTPRequestHandler):
             elif p == "/key": adb("shell", "input", "keyevent", *KEYS[b["n"]])
             elif p == "/rec": threading.Thread(target=rec, args=(min(int(b.get("sec", 60)), 900),), daemon=True).start()
             elif p == "/recstop": REC["on"] = False
+            elif p == "/save": threading.Thread(target=save, daemon=True).start()
+            elif p == "/apps": return s.out(200, json.dumps(apps()))
             elif p == "/stop": STOP.set()
             else: return s.out(404, "no")
             s.out(200, "ok")
