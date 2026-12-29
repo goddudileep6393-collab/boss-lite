@@ -2,6 +2,7 @@ name: vphonearm
 on:
   workflow_dispatch:
     inputs:
+      phones: {required: false, default: "[1, 2, 3]"}
       tag: {required: false, default: "13.0.0_64only-latest"}
 permissions: {contents: read}
 jobs:
@@ -9,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phones: [1, 2, 3]
+        phones: ${{ fromJSON(inputs.phones) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
     steps:

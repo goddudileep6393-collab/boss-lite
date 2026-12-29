@@ -27,7 +27,7 @@ def start(k):
     port = 5554 + k; A = f"adb -s localhost:{port} "; t = time.time()
     sh(f"docker run -d --privileged --name ph{k} -p 127.0.0.1:{port}:5555 {IMG} androidboot.redroid_width=720 androidboot.redroid_height=1560 androidboot.redroid_dpi=294 androidboot.redroid_fps=15 androidboot.redroid_gpu_mode=guest", 60)
     ok = False
-    while time.time() - t < 150 and not ok:
+    while time.time() - t < 240 and not ok:
         sh(f"adb connect localhost:{port}", 10); ok = sh(A + "shell getprop sys.boot_completed", 10) == "1"; time.sleep(2)
     log("phone", k, "started", ok, "in", round(time.time() - t), "s | chips", sh(A + "shell getprop ro.product.cpu.abilist"))
     if not ok: log("state", sh(f"docker ps -a --format '{{{{.Status}}}}'; docker logs ph{k} 2>&1 | tail -5")[-400:]); return None
@@ -39,7 +39,7 @@ def look(k, A, n):
 # 29 Dec 05:20 owner: three machines at once, with 1, 2 and 3 phones. All phones of a machine start together
 from concurrent.futures import ThreadPoolExecutor
 NP = int(os.environ.get("PHONES") or 1)
-with ThreadPoolExecutor(NP) as X: PH = {k: a for k, a in zip(range(1, NP + 1), X.map(start, range(1, NP + 1))) if a}
+with ThreadPoolExecutor(4) as X: PH = {k: a for k, a in zip(range(1, NP + 1), X.map(start, range(1, NP + 1))) if a}
 log("PHONES ready", len(PH), "of", NP)
 for A in PH.values(): sh(A + "shell pm disable-user --user 0 com.android.bluetooth"); sh(A + "shell svc bluetooth disable")   # its false Bluetooth restarts all the time
 for rnd in (1, 2):   # the app is opened fresh three times on all phones together
@@ -50,5 +50,7 @@ for rnd in (1, 2):   # the app is opened fresh three times on all phones togethe
     log("round", rnd, "waiting: machine busy %", busy(), "| memory free GB", sh("free -g | awk 'NR==2{print $7}'"))
 for k, A in PH.items():
     L = sh(A + "logcat -d -t 6000", 60); open(f"{W}out/log{k}.txt", "w").write(L); log("phone", k, "crash lines", len(re.findall(r"FATAL EXCEPTION|Fatal signal", L)), "| sound outputs", sh(A + "shell dumpsys media.audio_flinger | grep -c 'Output thread'"))
+A = next(iter(PH.values()), None)   # SOUNDINFO: how this phone plays sound (for the recording)
+if A: open(W + "out/sound.txt", "w").write("\n=====\n".join(sh(A + "shell " + c) for c in ("'cat /vendor/etc/audio_policy_configuration.xml'", "'ls -la /vendor/lib64/hw /system/lib64/hw | grep -i audio; ls /vendor/etc | grep -i audio; ls /product/media/audio/ringtones | head -5; id; getprop ro.build.version.sdk'", "dumpsys media.audio_policy | head -150", "dumpsys media.audio_flinger | head -120", "pm list packages")))
 sh(f"cd {W} && tar czf out.tgz out"); n = f"vphone_out_arm{NP}_" + time.strftime("%H%M%S") + ".tgz"
 D.d.files().create(body={"name": n, "parents": [FOLDER]}, media_body=MediaFileUpload(W + "out.tgz"), fields="id").execute(num_retries=5); log("saved", n)
