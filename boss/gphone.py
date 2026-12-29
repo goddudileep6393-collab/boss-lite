@@ -108,10 +108,20 @@ class HH(BaseHTTPRequestHandler):
         except Exception as e: s.out(500, type(e).__name__)
 threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", 8099), HH).serve_forever, daemon=True).start()
 sh(f"curl -sSL -o {W}cf https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && chmod +x {W}cf", 90)
-subprocess.Popen(f"{W}cf tunnel --no-autoupdate --url http://127.0.0.1:8099 > {W}cf.txt 2>&1", shell=True); URL = ""
-for _ in range(30):
-    time.sleep(2); m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", open(W + "cf.txt").read())
-    if m: URL = m[0]; break
+URL = ""
+for n in range(6):   # an address counts only when it opens from outside
+    CF = subprocess.Popen([W + "cf", "tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://127.0.0.1:8099"], stdout=open(f"{W}cf{n}.txt", "w"), stderr=subprocess.STDOUT); u = ""; ok = False
+    for _ in range(25):
+        time.sleep(2); m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", open(f"{W}cf{n}.txt").read())
+        if m: u = m[0]; break
+    time.sleep(8)
+    for _ in range(8 if u else 0):
+        h = u[8:]; ip = re.search(r'"data":"(\d+\.\d+\.\d+\.\d+)"', sh(f"curl -s -m 8 -H 'accept: application/dns-json' 'https://1.1.1.1/dns-query?name={h}&type=A'"))
+        if ip and sh(f"curl -s -m 10 -o /dev/null -w '%{{http_code}}' --resolve {h}:443:{ip[1]} {u}/") == "401": ok = True; break
+        time.sleep(4)
+    log("address try", n + 1, "found", bool(u), "opens", ok)
+    if ok: URL = u; break
+    CF.kill(); time.sleep(5)
 log("page ready", bool(URL)); from googleapiclient.http import MediaIoBaseUpload
 body = MediaIoBaseUpload(io.BytesIO(json.dumps(dict(url=URL, user=USER, pw=PW, key=KEY, at=time.time())).encode()), mimetype="application/json"); o = q1(f"name='gphone_link.json' and '{FOLDER}' in parents")
 D.d.files().update(fileId=o[0]["id"], media_body=body).execute() if o else D.d.files().create(body={"name": "gphone_link.json", "parents": [FOLDER]}, media_body=body, fields="id").execute()
