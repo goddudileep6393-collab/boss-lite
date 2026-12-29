@@ -1,0 +1,17 @@
+name: varm
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+concurrency: {group: varm, cancel-in-progress: false}
+jobs:
+  run:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 260
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q google-api-python-client google-auth pillow numpy > /dev/null
+      - run: python -u boss/varm.py
+        env:
+          API: "34"
+          DRIVE_LANE: ${{ secrets.DRIVE_LANE }}
