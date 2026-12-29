@@ -1,0 +1,14 @@
+name: gtun
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - run: |
+          (mkdir -p /tmp/w && cd /tmp/w && echo hello > index.html && python3 -m http.server 8099 > /dev/null 2>&1 &) ; cd /tmp
+          curl -sSL -o cl https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64; curl -sSL -o co https://github.com/cloudflare/cloudflared/releases/download/2025.2.0/cloudflared-linux-amd64; chmod +x cl co; ./cl --version
+          one(){ ./$1 tunnel --no-autoupdate --protocol $2 --url http://127.0.0.1:8099 > $1$2.txt 2>&1 & sleep 25; u=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' $1$2.txt | head -1); for i in 1 2 3 4; do r=$(curl -s -m 8 "$u" | head -c 20); [ "$r" = hello ] && break; sleep 5; done; echo "RESULT $1 $2 found=${#u} page=$r"; }
+          one cl quic & one cl http2 & one co quic & sleep 70
+          for f in cl*.txt co*.txt; do echo "== $f"; grep -v '^$' $f | tail -14 | cut -c1-230 | sed 's#https://[a-z0-9-]*\.trycloudflare#ADDRESS#'; done
