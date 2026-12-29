@@ -1,0 +1,19 @@
+name: tabmem
+on:
+  workflow_dispatch:
+    inputs:
+      acc: {default: "40"}
+permissions: {contents: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q google-api-python-client google-auth playwright > /dev/null && playwright install --with-deps chromium > /dev/null 2>&1
+      - run: python -u boss/tabmem.py
+        env:
+          ACC: ${{ inputs.acc }}
+          DRIVE_LANE: ${{ secrets.DRIVE_LANE }}
