@@ -33,8 +33,8 @@ assert gh.g('')['private'] is False   # public repo: no private minutes
 P={}
 for f in sorted(ff('clipctl_v2texts_',True),key=lambda f:f['name']):
     for r,sh in json.loads(gzip.decompress(rd(f['id']))).items():
-        for k,v in sh.items(): P.setdefault(f'{r}/{k}','Create a video: '+v+SOUND)
-ORDER=[q for q in P if not ONLY or q in Z.get('test',[])]; ORDER=sorted(ORDER,key=lambda q:'the real logo symbol of' not in P[q]);   # logofirst: owner wants to see all logos early
+        for k,v in sh.items(): P.setdefault(f'{r}/{k}',(lambda w:(w[1]+'\n\n' if len(w)==3 else '')+'Create a video: '+w[-1]+SOUND)(v.split('@@')))   # @@web search request@@ scene
+ORDER=[q for q in P if not ONLY or q in Z.get('test',[])]; ORDER=sorted(ORDER,key=lambda q:not P[q].startswith('First search the web'));   # logofirst: owner wants to see all logos early
 ORDER=ORDER[:MAXN] if MAXN else ORDER; Z['order']=len(ORDER)
 for q in ORDER: Z['jobs'].setdefault(q,{'st':'new','try':0,'used':[]})
 for a in ACS:   # login files by exact name
@@ -61,7 +61,7 @@ while time.time()-T0<LIMIT:
             if s in('started','sent'):
                 if time.time()-j['t']<50*60: continue
                 s='CLIP TIMEOUT (worker)'
-            if s=='CLIP LINK' and r.get('saved'): j.update(st='ok',file=r['saved'],w=r.get('w'),h=r.get('h'),sec=r.get('sec'),mb=round(r.get('bytes',0)/1e6,1),sound=r.get('sound'),min=round((time.time()-j['t'])/60,1)); continue
+            if s=='CLIP LINK' and r.get('saved'): j.update(st='ok',file=r['saved'],w=r.get('w'),h=r.get('h'),sec=r.get('sec'),mb=round(r.get('bytes',0)/1e6,1),sound=r.get('sound'),min=round((time.time()-j['t'])/60,1)); (Z['redo'].remove(q),j.clear(),j.update({'st':'new','try':0,'used':[]})) if q in Z.get('redo',[]) else None; continue
             if re.search('quota|CLIP_LIMITED',s): Z['off'][j['a']]=time.time()+9e8; j['st']='new'; log('account',j['a'],'video limit: not started again (owner 31 Dec)'); continue
             if re.search('LOGGED|NO_VIDEO|no_video|CHECKPOINT',s): Z['off'][j['a']]=time.time()+9e8; j['st']='new'; log('account',j['a'],s[:50],'- needs the owner'); continue
             if 'NO PROMPT BOX' in s or 'account stop' in s:   # 25 Dec: the page had no writing box: account rests 1 hour, second time it waits for the owner; not the clip's fault
