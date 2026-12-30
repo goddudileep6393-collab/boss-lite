@@ -1,0 +1,15 @@
+name: vspeed
+on: workflow_dispatch
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libportaudio2 > /dev/null
+          mkdir w && cp boss/vspeed.py w/ && cd w && git clone -q --depth 1 https://github.com/IAHispano/Applio.git
+          pip install -q uv && uv pip install -q --system -r Applio/requirements-engine.txt python-ffmpeg --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+          python vspeed.py
