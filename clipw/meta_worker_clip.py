@@ -254,9 +254,8 @@ P_LINKS, P_CACC = "s2work/clips/links/", "s2work/clips/accounts/"
 CLIP_QUOTA_H = float(CFG.get("clip_quota_h", 24))   # META_RULEBOOK D06: video limit resets in < 24 h; lane probes with ONE clip after `until`
 CLIP_FIRST_S, CLIP_RELOOK_S, CLIP_IMG_STRIKES = 120, 60, 3
 # same patterns as clip/clip_worker.py classify() (keep in step)
-C_QUOTA = re.compile(r"reached (your|the) (daily |video |usage )?limit|limit (reached|for (today|videos?))|daily limit|usage limit|"
-                     r"try again (tomorrow|later|in \d+ (hours?|minutes?))|come back tomorrow|create more media with ai tomorrow|too many (requests|videos|messages)|slow down|"
-                     r"against the rules|temporarily (blocked|restricted)|out of (video )?(credits|generations)|\bquota\b", re.I)
+C_QUOTA = C_REAL = re.compile(r"you(.?ve)? (have )?reached (your|the) [\w ]{0,20}limit|wait until tomorrow|come back tomorrow|try again tomorrow|create more media with ai tomorrow|temporarily (blocked|restricted) from", re.I)   # 31 Dec: only Meta's own limit message; "try again later" about ONE clip and the word quota in a web answer had switched accounts off
+C_RETRY = re.compile(r"(couldn.?t|could not|wasn.?t able to|can.?t|unable to) [^.\n]{0,60}(right now|at the moment)|try again later|something went wrong", re.I)
 C_NOVIDEO = re.compile(r"(can.?t|cannot|unable to|not able to|don.?t have the ability to) (create|make|generate|produce) (videos|video clips|animations)\b|"
                        r"video (generation|creation|feature)s? (is |are )?(not|n.?t) (available|supported|enabled)|"
                        r"(isn.?t|is not|not yet) available for your account|"
@@ -273,7 +272,7 @@ def c_classify(page, prompt):
     """-> quota | no_video | refused | '' ; only the last 1500 chars of the page after our own prompt is removed (D13)."""
     t = c_strip(page, prompt)[-1500:]
     if C_COUNTRY.search(t): return "country"
-    for kind, rx in (("quota", C_QUOTA), ("no_video", C_NOVIDEO), ("refused", C_REFUSED)):
+    for kind, rx in (("quota", C_QUOTA), ("retry", C_RETRY), ("no_video", C_NOVIDEO), ("refused", C_REFUSED)):
         if rx.search(t): return kind
     return ""
 JS_MEDIA = """()=>{const v=[...document.querySelectorAll('video')].map(e=>e.currentSrc||e.src||(e.querySelector('source')||{}).src||'');
@@ -592,6 +591,7 @@ with sync_playwright() as p:
         k_ = c_classify(text, it["prompt"])
         if k_ in ("quota", "no_video"): clip_acc_mark(k_); clip_state(it, "CLIP OFF (" + k_ + ")", pg); return
         if k_ == "refused" and not busy: clip_state(it, "CLIP REFUSED", pg); return
+        if k_ == "retry" and not busy: clip_state(it, "CLIP RETRY (could not make it right now)", pg); return
         if k_ == "country" and not busy: clip_state(it, "CLIP RETRY (country page)", pg); return   # D10: never an account mark
         if age >= it.get("max_min", 25):
             if not busy and media.get("images") and not (it.get("clip") or {}).get("ref_image_r2_key"):   # finished answer = picture, not video
