@@ -34,6 +34,8 @@ P={}
 for f in sorted(ff('clipctl_v2texts_',True),key=lambda f:f['name']):
     for r,sh in json.loads(gzip.decompress(rd(f['id']))).items():
         for k,v in sh.items(): P.setdefault(f'{r}/{k}',(lambda w:(w[1]+'\n\n' if len(w)==3 else '')+'Create a video: '+w[-1]+SOUND)(v.split('@@')))   # @@web search request@@ scene
+from concurrent.futures import ThreadPoolExecutor
+TP=ThreadPoolExecutor(10)
 ORDER=[q for q in P if not ONLY or q in Z.get('test',[])]; ORDER=sorted(ORDER,key=lambda q:not P[q].startswith('First search the web'));   # logofirst: owner wants to see all logos early
 ORDER=ORDER[:MAXN] if MAXN else ORDER; Z['order']=len(ORDER)
 for q in ORDER: Z['jobs'].setdefault(q,{'st':'new','try':0,'used':[]})
@@ -52,12 +54,16 @@ while time.time()-T0<LIMIT:
   if halt: log('stop file seen'); break
   try:
     J=Z['jobs']
-    for q in ORDER:   # answers
+    S._refresh(); tr=time.time()
+    def rd1(q):   # ten results at the same time (31 Dec: one by one took many minutes)
+        try:
+            rk=f"s2work/ai_lane/{J[q]['nm']}/result.json"
+            return q,(json.loads(S.get_object(Bucket='drive',Key=rk)['Body'].read()) if S._find(rk) else None)
+        except Exception as e: log('retry read',type(e).__name__); return q,{'state':'sent'}
+    for q,r in TP.map(rd1,[q for q in ORDER if J[q]['st']=='wait']):   # answers
         j=J[q]
-        if j['st']!='wait': continue
-        rk=f"s2work/ai_lane/{j['nm']}/result.json"
-        if S._find(rk):
-            r=json.loads(S.get_object(Bucket='drive',Key=rk)['Body'].read()); s=r.get('state','')
+        if r is not None:
+            s=r.get('state','')
             if s in('started','sent'):
                 if time.time()-j['t']<50*60: continue
                 s='CLIP TIMEOUT (worker)'
@@ -79,6 +85,7 @@ while time.time()-T0<LIMIT:
                 j['st']='new'; continue
             j['try']+=1; j['why']=r.get('bad') or s; j['st']='new' if j['try']<3 else 'aside'; log('a clip','again' if j['st']=='new' else 'SET ASIDE')
         elif time.time()-j['t']>75*60: j['st']='new'; j['try']+=1; log('no answer from a worker, sent again')
+    tr=time.time()-tr; SEND=[]
     if time.time()-lastr>90:
         lastr=time.time(); runs=[x['display_title'] for st in('in_progress','queued') for x in gh.g(f'/actions/runs?status={st}&per_page=100')['workflow_runs']]; cl={m[1] for x in runs if (m:=re.search(r'/w(\d+)_',x)) and m[1] in ACS}
     left=[q for q in ORDER if J[q]['st']=='new']; left=left if time.time()-T0<LIMIT-300 else []   # the last 5 minutes only collect; the next run collects the rest
@@ -92,10 +99,15 @@ while time.time()-T0<LIMIT:
             gh.g('/actions/workflows/meta_clip.yml/dispatches',{'ref':'main','inputs':{'job':kk}}); runs.append(kk); cl.add(a); log('worker',a,'started'); time.sleep(1)
         while wn[a]<PER and left:
             q=next((x for x in left if a not in J[x]['used']),left[0]); left.remove(q); j=J[q]; r,k=q.split('/'); nm=f"clip25_{r}_{k}_{int(time.time())%1000000}"
-            put(f'{W_}w{a}/inbox/{nm}.json',{'kind':'clip','name':nm,'prompt':P[q],'out':f's2work/ai_lane/{nm}/','max_min':25,'clip':{'id':nm,'reel':r,'key':k,'shot':'A','sec':5,'file':f'clip_{r}_{k}.mp4','ref_image_r2_key':None}})
+            SEND.append((q,f'{W_}w{a}/inbox/{nm}.json',{'kind':'clip','name':nm,'prompt':P[q],'out':f's2work/ai_lane/{nm}/','max_min':25,'clip':{'id':nm,'reel':r,'key':k,'shot':'A','sec':5,'file':f'clip_{r}_{k}.mp4','ref_image_r2_key':None}}))
             j.update(st='wait',a=a,nm=nm,t=time.time(),used=(j['used']+[a])[-6:]); wn[a]+=1
+    def sd(x):
+        try: put(x[1],x[2]); return None
+        except Exception as e: log('retry send',type(e).__name__); return x[0]
+    for q in TP.map(sd,SEND):
+        if q: J[q]['st']='new'
     save(); c=collections.Counter(J[q]['st'] for q in ORDER)
-    if time.time()-lastl>120: lastl=time.time(); log('progress: saved',c['ok'],'of',len(ORDER),'| waiting',c['wait'],'| left',c['new'],'| set aside',c['aside'],'| workers',sorted(cl),'min',round((time.time()-T0)/60,1))
+    if time.time()-lastl>120: lastl=time.time(); log('progress: saved',c['ok'],'of',len(ORDER),'| waiting',c['wait'],'| left',c['new'],'| set aside',c['aside'],'| workers',sorted(cl),'| read s',round(tr),'sent',len(SEND),'| min',round((time.time()-T0)/60,1))
     if not c['new'] and not c['wait']: break
   except Exception as e: log('retry',type(e).__name__)
   time.sleep(15)
