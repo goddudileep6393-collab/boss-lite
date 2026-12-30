@@ -61,7 +61,7 @@ while time.time()-T0<LIMIT:
                 if time.time()-j['t']<50*60: continue
                 s='CLIP TIMEOUT (worker)'
             if s=='CLIP LINK' and r.get('saved'): j.update(st='ok',file=r['saved'],w=r.get('w'),h=r.get('h'),sec=r.get('sec'),mb=round(r.get('bytes',0)/1e6,1),sound=r.get('sound'),min=round((time.time()-j['t'])/60,1)); continue
-            if re.search('quota|CLIP_LIMITED',s): Z['off'][j['a']]=time.time()+3600; j['st']='new'; log('account',j['a'],'short pause, 1 hour (owner rule: Meta has no daily limit)'); continue
+            if re.search('quota|CLIP_LIMITED',s): Z['off'][j['a']]=time.time()+9e8; j['st']='new'; log('account',j['a'],'video limit: not started again (owner 31 Dec)'); continue
             if re.search('LOGGED|NO_VIDEO|no_video|CHECKPOINT',s): Z['off'][j['a']]=time.time()+9e8; j['st']='new'; log('account',j['a'],s[:50],'- needs the owner'); continue
             if 'NO PROMPT BOX' in s or 'account stop' in s:   # 25 Dec: the page had no writing box: account rests 1 hour, second time it waits for the owner; not the clip's fault
                 f=Z.setdefault('nobox',{}); 
