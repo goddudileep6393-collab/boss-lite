@@ -34,7 +34,8 @@ P={}
 for f in sorted(ff('clipctl_v2texts_',True),key=lambda f:f['name']):
     for r,sh in json.loads(gzip.decompress(rd(f['id']))).items():
         for k,v in sh.items(): P.setdefault(f'{r}/{k}','Create a video: '+v+SOUND)
-ORDER=[q for q in P if not ONLY or q in Z.get('test',[])]; ORDER=ORDER[:MAXN] if MAXN else ORDER; Z['order']=len(ORDER)
+ORDER=[q for q in P if not ONLY or q in Z.get('test',[])]; ORDER=sorted(ORDER,key=lambda q:'the real logo symbol of' not in P[q]);   # logofirst: owner wants to see all logos early
+ORDER=ORDER[:MAXN] if MAXN else ORDER; Z['order']=len(ORDER)
 for q in ORDER: Z['jobs'].setdefault(q,{'st':'new','try':0,'used':[]})
 for a in ACS:   # login files by exact name
     for n in(f's2work/meta_tunnel/ua_{a}.json',f's2work/meta_tunnel/session_{a}.json'):
