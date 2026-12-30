@@ -62,6 +62,15 @@ while time.time()-T0<LIMIT:
                 if time.time()-j['t']<50*60: continue
                 s='CLIP TIMEOUT (worker)'
             if s=='CLIP LINK' and r.get('saved'): j.update(st='ok',file=r['saved'],w=r.get('w'),h=r.get('h'),sec=r.get('sec'),mb=round(r.get('bytes',0)/1e6,1),sound=r.get('sound'),min=round((time.time()-j['t'])/60,1)); (Z['redo'].remove(q),j.clear(),j.update({'st':'new','try':0,'used':[]})) if q in Z.get('redo',[]) else None; continue
+            if re.search('quota|CLIP_LIMITED',s):   # 31 Dec: only Meta's own words "you reached your limit" count
+                try: pg=S.get_object(Bucket='drive',Key=f"s2work/ai_lane/{j['nm']}/page_full.txt")['Body'].read().decode('utf8','ignore')
+                except Exception: pg=''
+                if not re.search(r"you(.?ve)? (have )?reached (your|the) [\w ]{0,20}limit|wait until tomorrow",pg,re.I):
+                    if pg: j['try']+=1; j['why']='could not make it right now'
+                    j['st']='new' if j['try']<3 else 'aside'; Z['off'][j['a']]=max(Z['off'].get(j['a'],0),time.time()+900); log('account',j['a'],'false alarm: only one clip failed, worker changed')
+                    try: put(f"{W_}w{j['a']}/STOP_{r.get('worker')}",{}); S.delete_object(Bucket='drive',Key=f"s2work/clips/accounts/{j['a']}.json")
+                    except Exception as e: log('retry',type(e).__name__)
+                    continue
             if re.search('quota|CLIP_LIMITED',s): Z['off'][j['a']]=time.time()+9e8; j['st']='new'; log('account',j['a'],'video limit: not started again (owner 31 Dec)'); continue
             if re.search('LOGGED|NO_VIDEO|no_video|CHECKPOINT',s): Z['off'][j['a']]=time.time()+9e8; j['st']='new'; log('account',j['a'],s[:50],'- needs the owner'); continue
             if 'NO PROMPT BOX' in s or 'account stop' in s:   # 25 Dec: the page had no writing box: account rests 1 hour, second time it waits for the owner; not the clip's fault
