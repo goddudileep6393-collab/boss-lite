@@ -12,19 +12,23 @@ def lev(y):
 def rd(b):return np.frombuffer(subprocess.run([FF,'-v','error','-i','-','-ac','1','-ar',str(SR),'-f','f32le','-'],input=b,capture_output=True,check=True).stdout,np.float32).astype(np.float64)
 def wr(y):return subprocess.run([FF,'-v','error','-f','f32le','-ar',str(SR),'-ac','1','-i','-','-b:a','96k','-f','mp3','-'],input=y.astype(np.float32).tobytes(),capture_output=True,check=True).stdout
 def f0(y):p=pm.Sound(y,SR).to_pitch(.01,90,480).selected_array['frequency'];p=p[p>0];return float(np.median(p)) if len(p) else 0.
-def polish(y,bs,lo,hi):
-    # settings measured on at most 3 minutes of the script, used for the whole script, so every sentence matches
-    m=y[:SR*180]
-    def low(x):
-        if not bs:return x
-        n=len(x);S=np.fft.rfft(x);f=np.fft.rfftfreq(n,1/SR);return np.fft.irfft(S*(1-bs/(1+(f/175)**6)),n)
-    y=y+.12*B(y,150,380)+.10*B(y,2200,4800);y=low(y);m=y[:SR*180]
+def low(x,bs):
+    if not bs:return x
+    n=len(x);S=np.fft.rfft(x);f=np.fft.rfftfreq(n,1/SR);return np.fft.irfft(S*(1-bs/(1+(f/175)**6)),n)
+def warm(y,bs):return low(y+.12*B(y,150,380)+.10*B(y,2200,4800),bs)
+def body(y,bs,lo,hi,g,k,t):
+    y=warm(y,bs);z=(y+g*B(y,1500,5000))*k;z=np.where(abs(z)>.7,np.sign(z)*(.7+.27*np.tanh((abs(z)-.7)/.27)),z)
+    if t is None:return z
+    h=sosfiltfilt(butter(2,4500/(SR/2),'high',output='sos'),z);w=np.hanning(int(SR*.012));e=np.sqrt(fftconvolve(h**2,w/w.sum(),'same').clip(1e-10));z=z-h*(1-np.minimum(1,(t/e)**.6))
+    return z+lo*B(z,200,600)+hi*B(z,2500,6000)
+def settings(m,bs,lo,hi):
+    # measured once on up to 3 minutes of the script, then used for every sentence (little memory needed)
+    m=m[:SR*180];w=warm(m,bs)
     for g in np.arange(0,.85,.05):
-        z=m+g*B(m,1500,5000)
+        z=w+g*B(w,1500,5000)
         if lev(B(z,1500,5000,2))-lev(z)>=-18.5:break
-    k=10**((-29-lev(B(z,450,7000,2)))/20);k=min(k,10**((-17.5-lev(z))/20));z=(y+g*B(y,1500,5000))*k;z=np.where(abs(z)>.7,np.sign(z)*(.7+.27*np.tanh((abs(z)-.7)/.27)),z)
-    h=sosfiltfilt(butter(2,4500/(SR/2),'high',output='sos'),z);w=np.hanning(int(SR*.012));e=np.sqrt(fftconvolve(h**2,w/w.sum(),'same').clip(1e-10));t=10**((lev(z[:SR*180])-9)/20);z=z-h*(1-np.minimum(1,(t/e)**.6))
-    z=z+lo*B(z,200,600)+hi*B(z,2500,6000);z*=.085/np.sqrt((z[abs(z)>.01]**2).mean());return np.clip(z,-.98,.98)
+    k=10**((-29-lev(B(z,450,7000,2)))/20);k=min(k,10**((-17.5-lev(z))/20));t=10**((lev(body(m,bs,lo,hi,g,k,None))-9)/20)
+    z=body(m,bs,lo,hi,g,k,t);return g,k,t,.085/np.sqrt((z[abs(z)>.01]**2).mean())
 def script(a):
     # one script in one language: every sentence stays its own file
     name,voice,X=a;hz,fr,rate,rng,bs,lo,hi=V[voice];t0=time.time();R=[];Y=[];F=[]
@@ -39,11 +43,16 @@ def script(a):
             if abs(len(z)/len(y)*rate-1)>.03 or not np.isfinite(z).all():raise ValueError('length')
             n=int(.01*SR);z[:n]*=np.linspace(0,1,n);z[-n:]*=np.linspace(1,0,n);C.append((k,sum(map(len,P)) if 0 else None,len(z)));P+=[z,gap]
         except Exception as e:R.append((k,repr(e)[:60]))
-    x=polish(np.concatenate(P),bs,lo,hi);o=0;O=[];clip=float((abs(x)>=.979).mean()*100)
-    for k,_,n in C:
-        z=x[o:o+n];o+=n+len(gap);s=float(np.sqrt((z**2).mean()))
-        if s<.01:R.append((k,'too quiet'))
+    Q=[];n=0
+    for p in P:
+        Q.append(p);n+=len(p)
+        if n>SR*180:break
+    g,k0,t,v=settings(np.concatenate(Q),bs,lo,hi);O=[];cl=0;tot=0;pad=np.zeros(SR//4)
+    for i,(k,_,n) in enumerate(C):
+        z=np.clip(body(np.concatenate([pad,P[2*i],pad]),bs,lo,hi,g,k0,t)[len(pad):len(pad)+n]*v,-.98,.98);P[2*i]=None;cl+=int((abs(z)>=.979).sum());tot+=n
+        if float(np.sqrt((z**2).mean()))<.01:R.append((k,'too quiet'))
         O.append((k,wr(z),round(n/SR,2)))
+    clip=100*cl/max(1,tot)
     return name,voice,O,R,round(clip,4),round(sum(map(len,(y for _,y in Y)))/SR),round(time.time()-t0,1)
 if __name__=='__main__':
     from google.oauth2.credentials import Credentials
