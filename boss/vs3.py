@@ -12,7 +12,7 @@ p="Applio/backend/infer/pipeline.py";s=open(p).read()
 s=s.replace("self.x_pad = config.x_pad","self.x_pad = float(os.environ.get('XPAD','1'))").replace("self.t_pad = self.sample_rate * self.x_pad","self.t_pad = int(self.sample_rate * self.x_pad)").replace("self.t_pad_tgt = tgt_sr * self.x_pad","self.t_pad_tgt = int(tgt_sr * self.x_pad)")
 assert "XPAD" in s and "int(tgt_sr" in s
 a="        with torch.no_grad():";assert a in s
-s=s.replace(a,"        with torch.no_grad(), torch.autocast('cpu',dtype=torch.bfloat16,enabled=os.environ.get('BF')=='1'):",1);open(p,"w").write("import os\n"+s)
+s=s.replace(a,"        with torch.no_grad(), torch.autocast('cpu',dtype=torch.bfloat16,enabled=os.environ.get('BF')=='1'):",1);s=s.replace(".cpu().numpy()",".float().cpu().numpy()").replace(".cpu().float().numpy()",".float().cpu().numpy()");open(p,"w").write("import os\n"+s)
 import librosa,numpy as np
 def mel(f):y,r=librosa.load(f,sr=16000);return librosa.power_to_db(librosa.feature.melspectrogram(y=y,sr=r,n_mels=60),ref=1,amin=1e-6)
 def run(n,env,f0="rmvpe",ix="0.30"):
@@ -33,9 +33,4 @@ def run(n,env,f0="rmvpe",ix="0.30"):
     print("RESULT",json.dumps(dict(test=n,files=c,steady_x=round(x,2),with_loading_x=round(176/d,2),diff_db=round(float(np.mean(D)),2) if D else None)),flush=True)
     if c<32:print(open(f"{n}.log0").read()[-1500:],flush=True)
     else:print([l[:160] for l in open(f"{n}.log0") if 'onnx' in l.lower()][:4],flush=True)
-run("base",{});run("again",{});run("pad",{"XPAD":"0.3"})
-if sys.argv[1]=="a":
-    run("padonnx",{"XPAD":"0.3","APPLIO_EXPERIMENTAL_ONNX_INFERENCE":"auto"});run("padonnxfcpe",{"XPAD":"0.3","APPLIO_EXPERIMENTAL_ONNX_INFERENCE":"auto"},f0="fcpe")
-else:
-    run("padbf16",{"XPAD":"0.3","BF":"1"});run("padnoindex",{"XPAD":"0.3"},ix="0")
-print("END")
+run("warm",{});run("base",{});run("pad",{"XPAD":"0.3"});run("padbf16",{"XPAD":"0.3","BF":"1"});print("END")
