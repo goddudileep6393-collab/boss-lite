@@ -27,7 +27,7 @@ SF=ff('clipctl_state2.json.gz'); assert SF,'no state file'; SID=SF[0]['id']; Z=j
 def save(force=False):
     if force or time.time()-LS[0]>90: S._ex(S.d.files().update(fileId=SID,media_body=wr(gzip.compress(json.dumps(Z,ensure_ascii=False).encode())))); LS[0]=time.time()
 WT=[j['t'] for j in Z['jobs'].values() if j['st']=='wait']; S.idx={}; S.t=min(WT+[time.time()])-120
-stop=lambda:bool(ff('clipctl_STOP'))
+stop=lambda:bool(ff('clipctl2_STOP'))
 assert S.folder==Z['lane'],'the Drive login here points to another lane folder: nothing was started'
 assert gh.g('')['private'] is False   # public repo: no private minutes
 P={}
