@@ -11,10 +11,10 @@ F=sorted(glob.glob("parts/*.wav"))
 for i,f in enumerate(F):os.link(f,f"m{i%4}/{os.path.basename(f)}")
 sh("cd Applio && "+P+" core.py prerequisites --no-exe",1500)
 def cmd(kind,src,out,f0="rmvpe",ix="0.30"):
-    a=f"infer --input-path {H}/{src} --output-path {H}/{out}" if kind==1 else f"batch_infer --input-folder {H}/{src} --output-folder {H}/{out}"
+    a=f"infer --input-path {H}/{src} --output-path {H}/{out}" if kind==1 else f"batch-infer --input-folder {H}/{src} --output-folder {H}/{out}"
     return f"cd {H}/Applio && {P} core.py {a} --pth-path {H}/v.pth --index-path {H}/v.index --f0-method {f0} --pitch 0 --index-rate {ix} --protect 0.4 --volume-envelope 0.2 --embedder-model contentvec --export-format WAV"
 def tm(name,sec,f):
-    t=time.time();n=f();d=time.time()-t;R[name]=dict(audio_s=sec,took_s=round(d,1),x=round(sec/d,3),files=n);print("RESULT",name,R[name],flush=True)
+    t=time.time();n=f();d=time.time()-t;R[name]=dict(audio_s=sec,took_s=round(d,1),x=round(sec/d,3) if n>=len(F) else "FAILED",files=n);print("RESULT",name,R[name],flush=True)
 def one():sh(cmd(1,"a.wav","a_out.wav"));return int(os.path.exists("a_out.wav"))
 def batch(out,**k):
     os.makedirs(out,exist_ok=True);sh(cmd(2,"parts",out,**k));return len(glob.glob(out+"/*"))
@@ -25,5 +25,5 @@ def par():
     for p in ps:p.wait(2400)
     return len(glob.glob("q*/*"))
 print("parts",len(F))
-tm("one_60s_file",60,one);tm("sentences_one_by_one",122.4,lambda:batch("o1"));tm("sentences_4_at_once",122.4,par);tm("sentences_fcpe",122.4,lambda:batch("o2",f0="fcpe"))
+tm("sentences_one_by_one",122.4,lambda:batch("o1"));tm("sentences_4_at_once",122.4,par);tm("sentences_fcpe",122.4,lambda:batch("o2",f0="fcpe"))
 print("ALLRESULT",json.dumps(R))
