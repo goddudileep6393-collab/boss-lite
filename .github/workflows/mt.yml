@@ -22,10 +22,10 @@ jobs:
         env:
           RUN_MIN: ${{ inputs.run_min || '280' }}
           ONLY: ${{ inputs.only }}
-          MAXW: "13"
+          MAXW: "15"
           PER: ${{ inputs.per || '12' }}
           SHARD: "boss"
-          ACCS: "27 15 16 17 18 22 25 29 34 19 6 11 41"
+          ACCS: "27 15 16 17 18 22 25 29 34 19 6 11 41 35 38"
           LANE: 1YydulDOpkKJodlPlL3KEziEZ50CkK4HG
           OUTF: 1QZURvW0M_4P6LnQOYvaH8AhRL52LY_Xf
           PYTHONUTF8: "1"
