@@ -5,7 +5,7 @@ on:
     inputs:
       run_min: {required: false, default: "240"}
       only: {required: false, default: ""}
-      per: {required: false, default: "20"}
+      per: {required: false, default: "34"}
   schedule:
     - cron: "*/20 * * * *"
 concurrency: {group: clips, cancel-in-progress: false}
@@ -40,7 +40,7 @@ jobs:
         env:
           RUN_MIN: ${{ inputs.run_min || '240' }}
           CLIP_ONLY: ${{ inputs.only }}
-          CLIP_PER: ${{ inputs.per || '20' }}
+          CLIP_PER: ${{ inputs.per || '34' }}
           CLIP_LANE: 1Mwu4pxevZJ2Z0QMOivk1o3dLAcqcSVE9
           PYTHONUTF8: "1"
           DRIVE_LANE: ${{ secrets.DRIVE_LANE }}
