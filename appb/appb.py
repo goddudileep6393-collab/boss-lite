@@ -13,7 +13,7 @@ def get(n,i):
     while not k:_,k=m.next_chunk(num_retries=8)
     return b.getvalue()
 def ls(n,fo):return {f['name']:f['id'] for f in dr(n).files().list(q=f"'{fo}' in parents and trashed=false",fields='files(id,name)',pageSize=500).execute(num_retries=8)['files']}
-Z=zipfile.ZipFile(io.BytesIO(get('DRIVE_APP',os.environ['JOB'])));J=lambda p:json.loads(Z.read(p));CF=J('cfg.json');Z0=ls('DRIVE_LANE',CF['zipt']);P0=ls('DRIVE_APP',CF['pcut']);assert sum(n.startswith('zipt6_') for n in Z0)==8,'inputs not complete';GT={};GC={};PI={}
+Z=zipfile.ZipFile(io.BytesIO(get('DRIVE_APP',os.environ['JOB'])));J=lambda p:json.loads(Z.read(p));CF=J('cfg.json');Z0=ls('DRIVE_LANE',CF['zipt']);P0=ls('DRIVE_APP',CF['pcut']);assert sum(n.startswith('zipt6_') and n.endswith('.zip') for n in Z0)==8,'inputs not complete';GT={};GC={};PI={}
 for n,i in Z0.items():
     m=re.match(r'zipt6_(gt|gc)_\d+\.zip$',n)
     if m:
