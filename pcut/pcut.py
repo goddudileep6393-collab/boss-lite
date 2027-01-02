@@ -15,7 +15,7 @@ def score(im):
     g=im.convert('L');a=ImageStat.Stat(g);e=ImageStat.Stat(g.filter(ImageFilter.FIND_EDGES)).mean[0];return min(a.mean[0],110)/110*(min(a.stddev[0],60)/60)*(min(e,16)/16+.3)
 def one(x):
     s,j,C=x;best=None
-    for n,r in C:
+    for n,r in C[:4]:
         p=f'/tmp/{s}_{j}.mp4';open(p,'wb').write(get(JB['pre']+f'film/{s}/clips.bin',r));o=subprocess.run(['ffmpeg','-v','error','-i',p,'-vf','fps=1,scale=480:-2','-frames:v','4','-f','image2pipe','-c:v','ppm','-'],capture_output=True).stdout;os.remove(p);k=0
         while o[k:k+2]==b'P6':
             h=re.match(rb'P6\s(\d+) (\d+)\s255\s',o[k:k+40]);w,hh=int(h[1]),int(h[2]);im=Image.frombytes('RGB',(w,hh),o[k+h.end():k+h.end()+w*hh*3]);k+=h.end()+w*hh*3
@@ -24,12 +24,17 @@ def one(x):
             if best is None or z>best[0]:best=(z,im,n)
         if best and best[0]>.62:break
     b=io.BytesIO();best[1].resize((480,270),Image.LANCZOS).save(b,'WEBP',quality=76);return s,j,b.getvalue(),round(best[0],2),best[2]
-b=io.BytesIO();z=zipfile.ZipFile(b,'w');I={};t=time.time();bad=[]
+t=time.time();bad=[];tot=0
 def safe(x):
     try:return one(x)
     except Exception as e:bad.append((x[0],x[1],repr(e)[:80]))
-with TP(6) as e:
-    for n,r in enumerate(e.map(safe,[(s,j,C) for s in W for j,C in enumerate(JB['films'][s])])):
-        if r:z.writestr(f'{r[0]}/p{r[1]}.webp',r[2]);I[f'{r[0]}/{r[1]}']=r[3:]
-        if n%100==0:print(n,round(time.time()-t),flush=True)
-z.writestr('info.json',json.dumps(dict(i=I,bad=bad)));z.close();d.files().create(body={'name':f'pcut_out_{K}.zip','parents':[FO]},media_body=U(io.BytesIO(b.getvalue()),'application/octet-stream')).execute();print('END',len(I),'bad',bad[:5])
+# covers of all films first, then the other stops; every 160 pictures are saved at once
+T=sorted(((s,j,C) for s in W for j,C in enumerate(JB['films'][s])),key=lambda x:(x[1]>0,x[0],x[1]))
+with TP(8) as e:
+    for c in range(0,len(T),160):
+        b=io.BytesIO();z=zipfile.ZipFile(b,'w');I={}
+        for r in e.map(safe,T[c:c+160]):
+            if r:z.writestr(f'{r[0]}/p{r[1]}.webp',r[2]);I[f'{r[0]}/{r[1]}']=r[3:]
+        z.writestr('info.json',json.dumps(dict(i=I,bad=bad)));z.close();tot+=len(I)
+        d.files().create(body={'name':f'pcut_out_{K}_{c//160}.zip','parents':[FO]},media_body=U(io.BytesIO(b.getvalue()),'application/octet-stream')).execute(num_retries=6);print(tot,'of',len(T),round(time.time()-t),flush=True)
+print('END',tot,'bad',len(bad),bad[:5])
