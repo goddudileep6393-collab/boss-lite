@@ -49,15 +49,16 @@ ACCOUNT = CFG["session"].rsplit("/", 1)[-1]; BASE = "https://www.meta.ai"
 # 28 Dec 10:20 "two hands": one browser did everything one after another (send, then look, then send), about 23 s for each answer. On the accounts in HANDS a second process of the SAME worker runs beside it:
 # each takes its own half of the inbox (by name) with HALF of the tabs, so the account never has more than 20 tabs open. Hand 0 writes the heartbeat for both.
 import zlib, subprocess
-HANDS4 = {'27', '29', '41'}; HANDS = True;   # 28 Dec 10:36: two browsers gave 5-6 answers a minute, one gave 3.1 -> everyone except the six timed ones (still being compared)
+HANDS = True;   # 28 Dec 10:36: two browsers gave 5-6 answers a minute, one gave 3.1 -> everyone except the six timed ones (still being compared)
 HAND = int(os.environ.get("HAND", "0")); KID = None; HF = "/tmp/hand1.json"; HE = "/tmp/hands_end"
 # 2 Jan 2027 08:20 owner "60 workers x 20 tabs must be faster": measured 11 s to send + 5 s per look, one after another in each hand, idle 2% -> NH hands share the same 20 tabs (4 x 5)
-NH = max(2, min(5, int(CFG.get("hands") or (4 if re.sub(r"\D", "", CFG["session"].rsplit("/", 1)[-1]) in HANDS4 else 2)))); KIDS = {}
+NH = max(2, min(5, int(CFG.get("hands") or 4))); KIDS = {}
 def kid(h): return subprocess.Popen([sys.executable, *sys.argv], env={**os.environ, "HAND": str(h)})
 def hf(h): return "/tmp/hand%d.json" % h
 if HANDS:
     TABS = max(1, TABS // NH)
     if HAND == 0: KIDS = {h: kid(h) for h in range(1, NH)}; KID = KIDS[1]
+    else: time.sleep(25 * HAND)   # 2 Jan: four browsers starting together overloaded the computer and the first questions failed
 def mine_(key):
     h = zlib.crc32(key.rsplit("/", 1)[-1].encode()) % NH
     return not HANDS or h == HAND or (HAND == 0 and KIDS[h].poll() is not None)   # the share of a dead hand goes to hand 0
