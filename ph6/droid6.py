@@ -26,7 +26,7 @@ def until(e,t=90):
 def TEST(name,J,until,shot):
     R=[];T=lambda n,v:(R.append((n,v)),print('RESULT',name,'|',n,'|',v,flush=True))
     T('page opens',until("typeof APP!='undefined'&&document.querySelectorAll('[data-l]').length==6",120))
-    J("localStorage.setItem('eo4_ok6','1');localStorage.setItem('eo4_lang','1');APP.setL(1);APP.tab('hub');1");T('home',until("!!document.getElementById('td')",60))
+    [(until("!!document.querySelector(%r)"%q,40),J("document.querySelector(%r).click();1"%q),time.sleep(.8)) for q in('[data-l="1"]','[data-j="0"]','#m [data-s]','#m [data-e]','#m .op')];J("localStorage.setItem('eo4_ok6','1');APP.tab('hub');1");T('home',until("!!document.getElementById('td')",60))
     J("APP.go('songs');1");T('song list',until("!!document.querySelector('.sg6')",60));J("document.querySelector('.sg6').click();1");T('song plays',until("document.getElementById('au').currentTime>2",60));J("document.getElementById('au').pause();1")
     J("APP.go('short');1");T('reel list',until("!!document.querySelector('.rl6')",60));J("document.querySelector('.rl6').click();1");T('reel picture and voice',until("!!document.querySelector('.rv6 video')&&document.querySelector('.rv6 video').currentTime>1&&+document.querySelector('.rv6 input').value>3",70));J("history.back();1");time.sleep(1.5)
     J("fetch('packs.json').then(function(r){return r.json()}).then(function(z){window.FS6=Object.keys(z.R)});1");until("!!window.FS6",60)
