@@ -1,0 +1,23 @@
+name: iosdiag
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  iphone:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    strategy: {fail-fast: false, max-parallel: 2, matrix: {v: [new]}}
+    steps:
+      - uses: actions/checkout@v4
+      - name: read the page address from the private Drive
+        env: {DRIVE_APP: "${{ secrets.DRIVE_APP }}"}
+        run: |
+          python3 -m venv /tmp/g && /tmp/g/bin/pip -q install google-api-python-client google-auth
+          /tmp/g/bin/python - <<'P'
+          import os,json
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          d=build('drive','v3',credentials=Credentials.from_authorized_user_info(json.loads(os.environ['DRIVE_APP'])),cache_discovery=False)
+          u=d.files().get_media(fileId='1l05SLYqtjdSbobngN_BNg4h2pSHGg9VO').execute(num_retries=5).decode().strip()
+          print('::add-mask::'+u);print('::add-mask::'+u.split('/app/')[0].split('/')[-1]);open(os.environ['GITHUB_ENV'],'a').write('APPU='+u+chr(10))
+          P
+      - run: python3 -m venv v && v/bin/pip -q install selenium && sudo safaridriver --enable && v/bin/python ph6/iosdiag.py ${{ matrix.v }}
