@@ -16,7 +16,7 @@ def score(im):
 def one(x):
     s,j,C=x;best=None
     for n,r in C[:4]:
-        p=f'/tmp/{s}_{j}.mp4';open(p,'wb').write(get(JB['pre']+f'film/{s}/clips.bin',r));o=subprocess.run(['ffmpeg','-v','error','-i',p,'-vf','fps=1,scale=480:-2','-frames:v','4','-f','image2pipe','-c:v','ppm','-'],capture_output=True).stdout;os.remove(p);k=0
+        p=f'/tmp/{s}_{j}.mp4';open(p,'wb').write(get(JB['url'][s],r));o=subprocess.run(['ffmpeg','-v','error','-i',p,'-vf','fps=1,scale=480:-2','-frames:v','4','-f','image2pipe','-c:v','ppm','-'],capture_output=True).stdout;os.remove(p);k=0
         while o[k:k+2]==b'P6':
             h=re.match(rb'P6\s(\d+) (\d+)\s255\s',o[k:k+40]);w,hh=int(h[1]),int(h[2]);im=Image.frombytes('RGB',(w,hh),o[k+h.end():k+h.end()+w*hh*3]);k+=h.end()+w*hh*3
             if w<hh:y=int(hh*.42-w*9/32);im=im.crop((0,y,w,y+int(w*9/16)))
@@ -35,6 +35,7 @@ with TP(8) as e:
         b=io.BytesIO();z=zipfile.ZipFile(b,'w');I={}
         for r in e.map(safe,T[c:c+160]):
             if r:z.writestr(f'{r[0]}/p{r[1]}.webp',r[2]);I[f'{r[0]}/{r[1]}']=r[3:]
+        if not I:print('NOTHING GOOD',bad[:3]);sys.exit(1)
         z.writestr('info.json',json.dumps(dict(i=I,bad=bad)));z.close();tot+=len(I)
         d.files().create(body={'name':f'pcut_out_{K}_{c//160}.zip','parents':[FO]},media_body=U(io.BytesIO(b.getvalue()),'application/octet-stream')).execute(num_retries=6);print(tot,'of',len(T),round(time.time()-t),flush=True)
 print('END',tot,'bad',len(bad),bad[:5])
