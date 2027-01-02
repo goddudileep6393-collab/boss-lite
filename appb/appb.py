@@ -83,9 +83,9 @@ def one(s):
                 if x and ' ~ ' in x:y[0],y[1]=[w_.strip() for w_ in x.replace('##PICTURE','').strip().split(' ~ ',1)]
         for li,l in enumerate(LG[1:],1):
             if not c:continue
-            z=LN.get((l,rr));K=c['steps']
-            if z and all(z.get(f'{i}|{k}') for i in range(len(K)) for k in 'ts') and f'{len(K)}|t' not in z:
-                lb={e:x for e,x in z.items() if e and not re.match(r'\d+\|[ts]$',e)};lb.update({e:x for e,x in DIC[l].items() if e not in lb and any(q_+e+q_ in c['code'] for q_ in '"\'`')});tr[li]=dict(s=[[z[f'{i}|t'],z[f'{i}|s']] for i in range(len(K))],l=lb)
+            z=LN.get((l,rr));KS=c['steps']
+            if z and all(z.get(f'{i}|{k}') for i in range(len(KS)) for k in 'ts') and f'{len(KS)}|t' not in z:
+                lb={e:x for e,x in z.items() if e and not re.match(r'\d+\|[ts]$',e)};lb.update({e:x for e,x in DIC[l].items() if e not in lb and any(q_+e+q_ in c['code'] for q_ in '"\'`')});tr[li]=dict(s=[[z[f'{i}|t'],z[f'{i}|s']] for i in range(len(KS))],l=lb)
         q=dict(zip(('q','a','w0','w1','w2','n0','n1','n2','h','y'),need));q['i']=r if c else '';q['tl']=[1]+[int(bool(x)) for x in tr[1:]];q['lv']={'EASY':1,'MEDIUM':2,'HARD':3}.get(g0.get('lv'),2)
         if g0.get('s'):q['l']=fr(g0['s'][0])
         Q.append(q)
