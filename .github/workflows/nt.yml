@@ -25,7 +25,7 @@ jobs:
           MAXW: "14"
           PER: ${{ inputs.per || '12' }}
           SHARD: "boss"
-          ACCS: "27 16 29 19 11 41 35 38 33 54 42 56 20 34"
+          ACCS: "27 16 29 46 11 41 35 38 33 54 42 56 20 34"
           LANE: 1rliSWx1LAsMA2LCvmrc41yLnWRw_W6t4
           OUTF: 1OcbEzzcRazQA3JwuGk6uoACkqk8i79cS
           PYTHONUTF8: "1"
